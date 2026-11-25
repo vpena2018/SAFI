@@ -137,7 +137,7 @@ if ($cid <= 0) {
     $total_filas = 0;
     $principal = false;
 
-    $sql = "SELECT id,nombre_archivo,fecha,principal FROM ventas_fotos WHERE pagina_web=2 AND id_venta=" . GetSQLValue($cid, "int") . " ORDER BY principal DESC,id DESC";
+    $sql = "SELECT id,nombre_archivo,fecha,principal FROM ventas_fotos WHERE id_venta=" . GetSQLValue($cid, "int") . " ORDER BY principal DESC,id DESC";
     $result = sql_select($sql);
     if ($result != false) {
       $total_filas = $result->num_rows;

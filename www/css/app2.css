@@ -535,3 +535,55 @@ body {
   pointer-events: none; /* Prevent clicks, typing, etc. */
   opacity: 0.5; /* Make it look disabled */
 }
+
+/*
+  Personalizacion para pantallas de grid resumenes
+ */
+.section-title {
+  font-weight: 600;
+  color: #495057;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.total-box {
+  background: #f1f5f9;
+  border-radius: 7px;
+  padding: 15px;
+  min-width: 120px;
+}
+
+.total-box small {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.total-box h4 {
+  color: #1e293b;
+  font-weight: 700;
+  margin: 5px 0 0;
+}
+
+.btn-add {
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.btn-delete {
+  border: 0;
+  background: transparent;
+  color: #dc3545;
+}
+
+.footer-actions {
+  border-top: 1px solid #e9ecef;
+  padding: 18px 22px;
+  background: #fff;
+}
+
+.number {
+  text-align: right;
+  width: 150px; /* optional: set a fixed width */
+  padding: 5px;
+}

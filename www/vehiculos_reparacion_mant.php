@@ -2,7 +2,9 @@
 //FECHA                 DEVELOPER                 INCIDENTE
 // 2026-11-04           Moises Gamez              INC-20261104 Se agrego logica solicitada por Alejandra Barahona validar monto reserva.
 // 2026-11-10           Moises Gamez              INC-20261110 Alejandra solicita que los campos bloquedos por id_pintura=32 se habiliten.
-// 2026-11-12           Moises Gamez              INC-20261112 Alejandra solicita agregar campos de ventas en reparaiones.          
+// 2026-11-12           Moises Gamez              INC-20261112 Alejandra solicita agregar campos de ventas en reparaiones.        
+// 2026-11-20           Moises Gamez              INC-20261120 Se agrego validacion permiso201, para que Alejandra pueda montos menos de la reserva
+
 require_once('include/framework.php');
 require_once('include/helpers.php');
 require('include/ventas/ventas_helpers.php');
@@ -1787,8 +1789,12 @@ if ($accion == "g") {
                 $historial = getDatosHistorial($cid);
                 if ($historial && ((float) trim($prima_venta_raw) >= (float) $prima_venta_clase))
                     $verror = "";
-                else
-                    $verror = 'La prima de venta no puede ser menor que la prima mínima de reserva: ' . number_format($prima_venta_clase, 2, '.', ',') . '.';
+                else {
+                    if (tiene_permiso(201))
+                        $verror = "";
+                    else
+                        $verror = 'La prima de venta no puede ser menor que la prima mínima de reserva: ' . number_format($prima_venta_clase, 2, '.', ',') . '.';
+                }
             } else if ($precio_minimo <= 0 || es_nulo($precio_minimo)) {
                 $verror = 'Ingrese el precio mínimo. ';
             } else if ($precio_maximo <= 0 || es_nulo($precio_maximo)) {

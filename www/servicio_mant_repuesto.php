@@ -27,6 +27,8 @@ if (isset($_REQUEST['taller'])) {
 }
 
 require_once('include/framework.php');
+require_once('include/helpers.php');
+require_once('include/servicio/servicio_helpers.php');
 
 function permiso_serviciotipo($accion, $tipo, $estactual)
 {
@@ -207,6 +209,7 @@ function cargar_detalle_dlg($accion, $cid, $tipo, $id_estado_actual, $id_estado_
   } else {
     echo '<tr><td colspan="5" >No se encontraron registros que puedan ser modificados<td> </tr>';
   }
+
 }
 
 
@@ -815,14 +818,14 @@ if ($accion == "aut" or $accion == "rec" or $accion == "norec" or $accion == "de
   }
 
   if ($accion == "comppro") {
-    $botontxt = "Compra Extranjero";
+    $botontxt = "Compra Extranjero - En Proceso";
     $id_estado_actual = 6;
     $id_estado_nuevo = 10;
     $sql_estado = " and estado=$id_estado_actual ";
   }
 
   if ($accion == "complocal") {
-    $botontxt = "Compra Local";
+    $botontxt = "Compra Local - En Proceso";
     $id_estado_actual = 6;
     $id_estado_nuevo = 11;
     $sql_estado = " and estado=$id_estado_actual ";
@@ -916,10 +919,20 @@ if ($accion == "aut" or $accion == "rec" or $accion == "norec" or $accion == "de
       // enviar correo alerta
       if ($accion == "solcomp") {
         $tipo_movimiento_texto = 'Solicitud Compra';
+        require_once('correo_servicio_repuesto_salida.php');
       } else {
         $tipo_movimiento_texto = 'Compra Realizada';
+
+        //Enaviar correo a bodega 
+        require_once('correo_servicio_repuesto_salida.php');
+
+        //Enviar correo a jefes de bodega
+        $tienda = getIdTiendaServicio($cid);
+        //Si la tienda es 1 es SPS entonces mandar correo jefes SPS, sino a jefes de grupo tegus
+        $id_grupo = ((int) $tienda['id'] === 1 ? 27 : 24);
+        enviarCorreoCompraRealizada($cid, $id_grupo);
       }
-      require_once('correo_servicio_repuesto_salida.php');
+
     }
 
     if ($result != false) {
@@ -1004,6 +1017,7 @@ if ($accion == "aut" or $accion == "rec" or $accion == "norec" or $accion == "de
       var values = [];
       var alts = [];
       var inputValor = '';
+
       //	$('.'+objeto+' input[type="checkbox"]').each(function() {
       $('.serv_chk_dlg').each(function () {
         if ($(this).is(":checked")) {

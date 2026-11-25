@@ -337,30 +337,18 @@ $forzar_cambio_clave = (isset($_SESSION['force_pwd_change']) && intval($_SESSION
             </div>
         </nav>
 
-
-
-
-
-
-
-
-
-
         <!-- Top Main Toolbar  -->
         <nav id="topmainbar" class="navbar  navbar-dark fixed-top bg-color-bar">
             <a class="navbar-brand ml-3" href="main.php" onclick="return false;"><?php echo app_empresa; ?></a>
+            <div id="rentworks-alert-container" class="d-flex flex-row align-items-center ml-auto p-1">
+                <!-- Se cargará inicialmente o mediante JS -->
+                <span class="badge">Cargando estado...</span>
+            </div>
             <button id="toggle-sidebar" class="navbar-toggler" type="button">
                 <span class="navbar-toggler-icon"></span>
             </button>
 
         </nav>
-
-
-
-
-
-
-
 
         <!-- page-content  -->
         <main class="page-content " style="margin-top: 3.2rem ;">
@@ -502,8 +490,6 @@ $forzar_cambio_clave = (isset($_SESSION['force_pwd_change']) && intval($_SESSION
     <script src="plugins/chart/Chart.min.js"></script>
 
 
-
-
     <script type="text/javascript">
 
         let d_taller = [];
@@ -564,6 +550,10 @@ $forzar_cambio_clave = (isset($_SESSION['force_pwd_change']) && intval($_SESSION
                 // dispositivo no es compatible
             }
 
+            const INTERVALO_TIEMPO = 10 * 60 * 1000;
+            setInterval(actualizarAlertaRentWorks, INTERVALO_TIEMPO);
+            actualizarAlertaRentWorks();
+
         });
 
 
@@ -573,6 +563,19 @@ $forzar_cambio_clave = (isset($_SESSION['force_pwd_change']) && intval($_SESSION
 
         function salida() {
             return true;
+        }
+
+        function actualizarAlertaRentWorks() {
+            // Realiza la petición al archivo PHP que procesa la función
+            fetch('alerta_rentworks.php')
+                .then(response => response.text()) // Recibe el HTML generado
+                .then(html => {
+                    // Inserta el HTML dentro del contenedor en tu página
+                    document.getElementById('rentworks-alert-container').innerHTML = html;
+                })
+                .catch(error => {
+                    console.error('Error al actualizar el estado de RentWorks:', error);
+                });
         }
 
     </script>

@@ -474,8 +474,20 @@ if (isset($_REQUEST["a"])) {
         <p class="mt-1 mb-3 text-muted text-center">RESPALDO GARANTIA E INNOVACION
         </p>
 
-
+        <div class="row">
+            <div class="col-sm">
+                <table>
+                    <tr>
+                        <td><img class="rounded float-left mr-1" src="img/hertz.jpg" style="height:35px"></td>
+                        <td><img class="rounded float-right mr-1" src="img/dollar.jpg" style="height:35px"></td>
+                        <td><img class="rounded float-right mr-1" src="img/thrifty.jpg" style="height:35px"></td>
+                        <td><img class="rounded float-right mr-1" src="img/carshop.jpg" style="height:35px"></td>
+                    </tr>
+                </table>
+            </div>
+        </div>
     </form>
+
 
     <script src="plugins/jquery/jquery-3.5.1.min.js"></script>
     <script src="plugins/bootstrap/js/bootstrap.bundle.min.js"></script>

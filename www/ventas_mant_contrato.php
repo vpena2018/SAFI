@@ -2,6 +2,7 @@
 //FECHA                 DEVELOPER                 INCIDENTE
 // 2026-11-04           Moises Gamez              INC-20261104 Se agrego logica solicitada por Alejandra Barahona validar monto reserva.
 // 2026-11-06           Moises Gamez              INC-20261106 Se agrego validacion de monto reserva contra recibo cargado con IA.
+// 2026-11-20           Moises Gamez              INC-20261120 Se agrego validacion permiso201, para que Alejandra pueda montos menos de la reserva
 
 require_once('include/framework.php');
 require_once('include/helpers.php');
@@ -1524,12 +1525,20 @@ if ($accion == "g") {
                 if ((float) trim($prima_raw) < $prima_venta_registrada && !tiene_permiso(201))
                     $verror = "Estas llevando la prima de venta a un valor menor al que ya se habia registrado anteriormente: " . number_format($prima_venta_registrada, 2, '.', ',') . ". <br>";
                 else
-                    if (trim($prima_raw) < (float) $prima_venta_clase)
-                        $verror = "La prima venta que estas registrando es menor al de reserva; " . number_format($prima_venta_clase, 2, '.', ',') . '. <br>';
-                    else
+                    if (trim($prima_raw) < (float) $prima_venta_clase) {
+                        //$verror = "La prima venta que estas registrando es menor al de reserva; " . number_format($prima_venta_clase, 2, '.', ',') . '. <br>';
+                        if (tiene_permiso(201))
+                            $verror = "";
+                        else
+                            $verror = 'La prima de venta no puede ser menor que la prima mínima de reserva: ' . number_format($prima_venta_clase, 2, '.', ',') . '.';
+                    } else
                         $verror = "";
-            } else
-                $verror .= 'La prima de venta no puede ser menor que la prima mínima de reserva: ' . number_format($prima_venta_clase, 2, '.', ',') . '. <br>';
+            } else {
+                if (tiene_permiso(201))
+                    $verror = "";
+                else
+                    $verror .= 'La prima de venta no puede ser menor que la prima mínima de reserva: ' . number_format($prima_venta_clase, 2, '.', ',') . '. <br>';
+            }
         }
 
         //valida que el precio de venta no sea menor al precio minimo y que no sea mayor al precio maximo      

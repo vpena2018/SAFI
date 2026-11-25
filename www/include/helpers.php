@@ -231,7 +231,6 @@ function getProducto($id_producto)
     }
 
     return null;
-
 }
 
 //Funcion que devuelve el listado de correos a enviar segun perfil
@@ -260,6 +259,43 @@ function getListaCorreosPerfil($id_perfil)
 
     // Unimos los correos con ';' sin dejar un punto y coma al final
     return implode(';', $correos);
+}
+
+function getListaCorreosGrupo($id_grupo): string
+{
+    $grupo = " grupo_id = " . $id_grupo;
+
+    $sql = "select email from usuario where $grupo and activo = 1
+            and email REGEXP '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'";
+    $res = sql_select($sql);
+    $correos = [];
+    // Verificamos que $res tenga datos 
+    if ($res) {
+        // Si sql_select retorna un mysqli_result:
+        while ($row = $res->fetch_assoc()) {
+            $email = trim($row["email"] ?? '');
+            if ($email !== '') {
+                $correos[] = $email;
+            }
+        }
+    }
+    // Unimos los correos con ';' sin dejar un punto y coma al final
+    return implode(';', $correos);
+}
+
+function getIdTiendaServicio($cid)
+{
+    $cid = (int) $cid;
+    $sql = "select t2.id, t2.nombre from servicio t1, tienda t2  
+            where t1.id_tienda = t2.id and t1.id = $cid limit 1";
+    $res = sql_select($sql);
+    if ($res && $row = $res->fetch_assoc()) {
+        return [
+            'id' => $row['id'],
+            'nombre' => $row['nombre']
+        ];
+    }
+    return null;
 }
 
 //Funcion obtiene las clases basadas en el id de la clase.

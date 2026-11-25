@@ -38,7 +38,142 @@ if (tiene_permiso(1)) {
   //$ordenes_servicio=get_dato_sql('servicio','count(*)',' where );
   ?>
 
-  <div class="card-body">
+  <style>
+    .dashboard-panel {
+      padding: 1.25rem;
+      background: #f4f6f9;
+    }
+
+    .dashboard-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.25rem;
+      padding: .25rem .25rem .85rem;
+      border-bottom: 1px solid #e3e8ef;
+    }
+
+    .dashboard-heading h4 {
+      margin: 0;
+      color: #263449;
+      font-weight: 600;
+    }
+
+    .dashboard-heading p {
+      margin: .25rem 0 0;
+      color: #718096;
+      font-size: .9rem;
+    }
+
+    .dashboard-section-title {
+      margin: .5rem 0 .85rem;
+      color: #66758a;
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .dashboard-panel .info-box {
+      min-height: 88px;
+      margin-bottom: 1rem;
+      border: 1px solid #e8edf3;
+      border-radius: .45rem;
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(35, 55, 80, .06);
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+
+    .dashboard-panel .info-box:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 14px rgba(35, 55, 80, .1);
+    }
+
+    .dashboard-panel .info-box-icon {
+      width: 66px;
+      border-radius: .4rem 0 0 .4rem;
+      font-size: 1.35rem;
+    }
+
+    .dashboard-panel .info-box-text {
+      color: #69788d;
+      font-size: .78rem;
+      font-weight: 600;
+      line-height: 1.35;
+      white-space: normal;
+    }
+
+    .dashboard-panel .info-box-number {
+      margin-top: .2rem;
+      color: #263449;
+      font-size: 1.35rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .dashboard-panel .summary-box .info-box-number {
+      font-size: 1rem;
+    }
+
+    .dashboard-chart-card {
+      overflow: hidden;
+      border: 1px solid #e6ebf1;
+      border-radius: .5rem;
+      box-shadow: 0 3px 12px rgba(35, 55, 80, .07);
+    }
+
+    .dashboard-chart-card .card-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid #edf0f4;
+      background: #fff;
+    }
+
+    .dashboard-chart-card .card-title {
+      margin: 0;
+      color: #263449;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+
+    .dashboard-chart-card .chart-subtitle {
+      margin: .25rem 0 0;
+      color: #8290a3;
+      font-size: .85rem;
+    }
+
+    .dashboard-chart-wrap {
+      position: relative;
+      height: 370px;
+    }
+
+    @media (max-width: 575.98px) {
+      .dashboard-panel {
+        padding: .85rem;
+      }
+
+      .dashboard-heading {
+        align-items: flex-start;
+      }
+
+      .dashboard-heading h4 {
+        font-size: 1.15rem;
+      }
+
+      .dashboard-chart-wrap {
+        height: 330px;
+      }
+    }
+  </style>
+
+  <div class="card-body dashboard-panel">
+    <div class="dashboard-heading">
+      <div>
+        <h4><i class="fas fa-tachometer-alt text-info mr-2" aria-hidden="true"></i>Resumen del taller</h4>
+        <p>Estado actual de los vehículos y actividades de mantenimiento</p>
+      </div>
+      <span class="badge badge-light border text-muted px-3 py-2"><i class="fas fa-chart-bar mr-1"></i> Operaciones</span>
+    </div>
+    <div class="dashboard-section-title">Resumen general</div>
     <!-- <h5 class="text-secondary">Vehiculos en Taller</h5> -->
 
     <div class="row">
@@ -79,7 +214,7 @@ if (tiene_permiso(1)) {
 
 
       <div class="col-12 col-sm-4 col-lg">
-        <div class="info-box">
+        <div class="info-box summary-box">
           <span class="info-box-icon bg-warning elevation-1"><i class="fas fa-check-double"
               style="color:white"></i></span>
 
@@ -99,6 +234,7 @@ if (tiene_permiso(1)) {
     </div>
 
 
+    <div class="dashboard-section-title">Estado de los vehículos</div>
     <div class="row">
       <!-- /.row -->
 
@@ -189,20 +325,19 @@ if (tiene_permiso(1)) {
     <div class="row mt-4">
       <div class="col-12">
 
-        <div class="card">
+        <div class="card dashboard-chart-card">
           <div class="card-header">
-            <h5 class="card-title">
-              <i class="fas fa-chart-line mr-1"></i>
-              Estadisticas Mensuales
-            </h5>
+            <h5 class="card-title"><i class="fas fa-chart-line text-info mr-2"></i>Estadísticas mensuales</h5>
+            <p class="chart-subtitle">Órdenes de servicio por tipo de mantenimiento</p>
 
 
           </div><!-- /.card-header -->
-          <div class="card-body">
-            <div class="tab-content p-0">
+          <div class="card-body p-3 p-md-4">
+            <div class="tab-content p-0 dashboard-chart-wrap">
               <!-- Morris chart - Sales -->
-              <div class="chart tab-pane active" id="revenue-chart" style="position: relative; height: 300px;">
-                <canvas id="revenue-chart-canvas" height="300" style="height: 300px;"></canvas>
+              <div class="chart tab-pane active h-100" id="revenue-chart">
+                <canvas id="revenue-chart-canvas" aria-label="Órdenes por tipo de mantenimiento y mes"
+                  role="img"></canvas>
               </div>
               <div class="chart tab-pane" id="sales-chart" style="position: relative; height: 300px;">
                 <canvas id="sales-chart-canvas" height="300" style="height: 300px;"></canvas>
@@ -370,9 +505,47 @@ if (tiene_permiso(1)) {
     var salesChartOptions = {
       maintainAspectRatio: false,
       responsive: true,
+      layout: {
+        padding: { top: 8, right: 8, bottom: 0, left: 4 }
+      },
       legend: {
         display: true,
-        position: 'bottom'
+        position: 'bottom',
+        labels: {
+          boxWidth: 12,
+          padding: 16,
+          fontColor: '#59677a',
+          fontSize: 11,
+          usePointStyle: true
+        }
+      },
+      tooltips: {
+        mode: 'index',
+        intersect: false,
+        backgroundColor: 'rgba(35, 48, 66, .94)',
+        titleFontSize: 12,
+        bodyFontSize: 12,
+        xPadding: 10,
+        yPadding: 8
+      },
+      hover: {
+        mode: 'index',
+        intersect: false
+      },
+      scales: {
+        xAxes: [{
+          gridLines: { display: false, drawBorder: false },
+          ticks: { fontColor: '#718096', maxRotation: 0, autoSkip: false }
+        }],
+        yAxes: [{
+          gridLines: { color: 'rgba(115, 132, 153, .12)', drawBorder: false },
+          ticks: {
+            beginAtZero: true,
+            precision: 0,
+            fontColor: '#718096',
+            padding: 10
+          }
+        }]
       }
     }
 

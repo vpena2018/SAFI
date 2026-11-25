@@ -11,6 +11,7 @@
 // 2026-10-28            Moises Gamez              INC-20261028 Se creo log bitacora de errores de base de datos
 // 2026-11-04            Moises Gamez              INC-20261104 Se corrigio deprecated function trim with null values, (string)
 // 2026-11-09            Moises Gamez              INC-20261109 Se agrego funcion de bitacora y tabla en DB.
+// 2026-11-23            Moises Gamez              INC-20261123 Se agrego a la descripcion de get_servicio_detalle_estado estado 10 y 11(En Proceso) a solicitud de Victor Peña
 
 header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 header("Cache-Control: post-check=0, pre-check=0", false);
@@ -567,10 +568,10 @@ function get_servicio_detalle_estado($codigo)
             return "Realizado";
             break;
         case 10:
-            return "Compra Extranjero";
+            return "Compra Extranjero - En Proceso";
             break;
         case 11:
-            return "Compra Local";
+            return "Compra Local - En Proceso";
             break;
         default:
             return "Solicitado";
@@ -2989,4 +2990,24 @@ function get_tipo_mant_k($km_actual, $km_ultimo_servicio)
 
     return $salida;
 }
+
+function getPermisosModulos($grupo_id, $modulo)
+{
+    $permisos = [];
+    $grupo_id = (int) $grupo_id;
+    $modulo = (int) $modulo;
+    $sql = "select * from vw_listado_permisos where permiso_padre=$modulo and grupo_id=$grupo_id";
+    $res = sql_select($sql);
+
+    if ($res) {
+        while ($row = $res->fetch_assoc()) {
+            $permisos[$row['codigo']] =
+                (bool) $row['activo'];
+        }
+    }
+
+    return $permisos;
+}
+
+
 ?>
