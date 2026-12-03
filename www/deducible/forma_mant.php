@@ -120,7 +120,7 @@ if ($cmd === "c" || $cmd === "u") {
                         <tr>
                             <th style="width:5%">#</th>
                             <th style="width:10%">CodigoDeducible</th>
-                            <th style="width:10%">Numero</th>
+                            <th style="width:10%">#Reclamo</th>
                             <th style="width:10%">Vehiculo</th>
                             <th style="width:55%">Descripcion</th>
                             <th style="width:55%;text-align:right">Monto</th>
@@ -182,4 +182,7 @@ if ($cmd === "c" || $cmd === "u") {
 </div>
 </div>
 
+<!--
 <script src="deducible/script_dedu.js"></script>
+-->
+<script src="<?= htmlspecialchars(asset_url('deducible/script_dedu.js')) ?>" defer></script>

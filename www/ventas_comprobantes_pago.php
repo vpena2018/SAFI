@@ -17,7 +17,7 @@
 
 require_once('include/framework.php');
 require_once('include/ia_comprobantes.php');
-$cid = 0;
+
 
 define('MAX_COMPROBANTES_POR_VENTA', 15);  // tope de comprobantes por venta (no se puede subir mas)
 
@@ -55,15 +55,19 @@ function venta_comprobante_pago_modificacion_bloqueada($cid)
     }
     return '';
 }
+$vehiculo = "";
 
 if (!isset($_REQUEST['a'])) {
     $accion = 'v';
 } else {
     $accion = $_REQUEST['a'];
 }
-$cid = 0;
-$id_estado = 0;
-$id_producto = 0;
+//$cid = 0;
+//$id_estado = 0;
+//$id_producto = 0;
+
+$pantalla = $_REQUEST['pantalla'] ?? '';
+
 
 if (isset($_REQUEST['cid'])) {
     $cid = intval($_REQUEST['cid']);
@@ -77,9 +81,11 @@ if (isset($_REQUEST['id_estado'])) {
 if (isset($_REQUEST['id_producto'])) {
     $id_producto = intval($_REQUEST['id_producto']);
     $producto = getProducto($id_producto);
-    /*if ($producto) {
-        echo "<p class='text-secondary'> Suba aqui los comprobantes de venta: " . $producto['codigo_alterno'] . ' - ' . $producto['nombre'] . '</p>';
-    }*/
+
+    if ($producto) {
+        //echo "<p class='text-secondary'> Suba aqui los comprobantes de venta: " . $producto['codigo_alterno'] . ' - ' . $producto['nombre'] . '</p>';
+        $vehiculo = $producto['codigo_alterno'];
+    }
 }
 file_put_contents("idproducto.txt", 'Idprod: ' . $id_producto);
 // Arma el HTML del contador + tabla de comprobantes registrados. Se usa tanto en la
@@ -288,8 +294,14 @@ if ($accion == 'extraer_comprobante') {
     if ($ia['success'] && $ia['banco'] && $ia['fecha'] && $ia['referencia'] && $ia['monto']) {
         $dup = buscar_comprobante_pago_duplicado($ia['banco'], $ia['fecha'], $ia['referencia'], $ia['monto']);
         if ($dup) {
+            //Mostrar codigo de carro ya registrado a solicitud de Victor Peña
+            $carro = $dup['id_producto'];
+            $message = '';
+            if ($carro) {
+                $message = ' vehiculo ' . $carro . ', ';
+            }
             $salida['duplicado'] = true;
-            $salida['pmsg'] = 'Este comprobante ya fue registrado antes en la Venta #' . $dup['id_venta']
+            $salida['pmsg'] = 'Este comprobante ya fue registrado antes en la Venta #' . $dup['id_venta'] . $message
                 . ' el ' . $dup['fecha_registro'] . '. Verifique antes de guardarlo de nuevo.';
         }
     }
@@ -304,15 +316,19 @@ if ($accion == 'guardar_comprobante') {
     $stud_arr[0]["pcode"] = 0;
     $stud_arr[0]["pmsg"] = "ERROR";
 
-    $cid = intval($_REQUEST['id_venta'] ?? 0);
+    //$cid = intval($_REQUEST['id_venta'] ?? 0);
+    $pantalla = $_REQUEST['pantalla'] ?? '';
+    $cid = intval($_REQUEST['cid'] ?? 0);
     $id_producto = intval($_REQUEST['id_producto'] ?? 0);
     $archivo = sanear_string($_REQUEST['archivo'] ?? '');
     $banco = trim($_REQUEST['banco'] ?? '');
     $fecha_form = trim($_REQUEST['fecha'] ?? '');       // formato de la sesion (dd/mm/yyyy)
     $referencia = trim($_REQUEST['referencia'] ?? '');
     $monto = trim($_REQUEST['monto'] ?? '');
-    $origen = ($_REQUEST['origen'] ?? '') === 'ia' ? 'ia' : 'manual';
+    //$origen = ($_REQUEST['origen'] ?? '') === 'ia' ? 'ia' : 'manual';
+    $origen = $pantalla ?? '';
     $ia_raw = $_REQUEST['ia_raw'] ?? '';
+    file_put_contents("pantalla.txt", 'Pantalla guardar comprobante: ' . $pantalla);
 
     //file_put_contents("idproducto.txt", 'Idprod: ' . $id_producto);
 
@@ -1065,9 +1081,10 @@ $foto = get_dato_sql('ventas', 'foto', ' where id=' . $cid);
 
         var cid = $('#id').val();
         var id_producto = $('#id_producto').val();
+        //debugger;
         cargando_ia(true, 'Leyendo el comprobante de pago...');
         $.ajax({
-            url: 'ventas_comprobantes_pago.php?a=extraer_comprobante' + '&id_producto=' + id_producto,
+            url: 'ventas_comprobantes_pago.php?a=extraer_comprobante' + '&id_producto=' + id_producto + '&cid=' + cid,
             type: 'POST',
             dataType: 'json',
             data: { archivo: archivo },
@@ -1188,8 +1205,11 @@ $foto = get_dato_sql('ventas', 'foto', ' where id=' . $cid);
         // el boton de Guardar mientras tanto, no hace falta el overlay de cargando_ia() aca-.
         return new Promise(function (resolve) {
             var id_producto = $('#id_producto').val();
+            var cid = $('#id').val();
+            var pantalla = $('#pantalla').val();
+            //debugger;
             $.ajax({
-                url: 'ventas_comprobantes_pago.php?a=guardar_comprobante' + '&id_producto=' + id_producto,
+                url: 'ventas_comprobantes_pago.php?a=guardar_comprobante' + '&id_producto=' + id_producto + '&cid=' + cid + '&pantalla=' + pantalla,
                 type: 'POST',
                 dataType: 'json',
                 data: $('#forma_comprobante_ia').serialize(),
@@ -1341,6 +1361,7 @@ $foto = get_dato_sql('ventas', 'foto', ' where id=' . $cid);
     // verificar_recibo_coincide_comprobante), asi que puede tardar unos segundos.
     function recibo_guardar(idComprobante, archivo) {
         var cid = $('#id').val();
+
         cargando_ia(true, 'Verificando el recibo de pago...');
         $.ajax({
             url: 'ventas_comprobantes_pago.php',

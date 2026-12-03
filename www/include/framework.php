@@ -134,6 +134,7 @@ function sesion_expirada()
     echo 'Esta sesion ha expirado';
     echo '<br><br><a href="index.php" class="btn btn-primary">' . 'Ingresar al Sistema' . '</a>';
     echo '</div>';
+    //header("Location: " . "index.php?a=logout");
     exit;
 }
 

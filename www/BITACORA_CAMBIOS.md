@@ -1,6 +1,7 @@
 # Bitacora de cambios
 
 ## 2026-11-25
+- Se actualizo la presentacion del login en `index.php` y `css/index.css`: fondo con gradientes, tarjeta con entrada y sombras suaves, campos y boton con estados de foco, y pie adaptable con las marcas. Se conservaron los IDs, eventos y scripts usados por el inicio de sesion y la recuperacion de contrasena.
 - Se mejoro la presentacion de `dashboard.php` con estilos compatibles con Bootstrap 4.5: encabezado del resumen, jerarquia visual para indicadores y tarjeta del grafico, y ajustes responsivos. Se refino la legibilidad de Chart.js 2.9.3 (leyenda, rejilla, ejes y tooltip) manteniendo las consultas, los datos y el tipo de grafico existentes.
 
 ## 2026-09-07

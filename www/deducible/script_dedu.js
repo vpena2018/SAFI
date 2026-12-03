@@ -247,15 +247,14 @@ function readonlyObjects() {
 }
 
 function archivoMostrar(file) {
-  return `
-                <div class="alert alert-success">                    
-                    <a href="${file}"
-                       target="_blank"
-                       class="btn btn-success btn-sm mt-2">
-                        <i class="fa fa-download"></i>
-                        Descargar PDF Aseguradora
-                    </a>
-                </div>`;
+  return `                                    
+              <a href="${file}"
+                  target="_blank"
+                  class="btn btn-success btn-sm mt-2">
+                  <i class="fa fa-download"></i>
+                  Descargar PDF Aseguradora
+              </a>
+                `;
 }
 
 // Guardar documento (ejemplo)
@@ -432,6 +431,41 @@ $(document).on("blur", ".monto", function () {
   }
 });
 
+//validar que el #Reclamo no se repita
+$(document).on("blur", ".numero", function () {
+  const valor = String($(this).val() ?? "").trim();
+  if (!valor) return;
+
+  const filaActual = $(this).closest("tr");
+  let duplicado = false;
+
+  $("#detalleBody tr").each(function () {
+    const fila = $(this);
+
+    // Ignorar el mismo input y comparar los demás valores
+    if (fila.is(filaActual)) return;
+
+    const numeroFila = String(fila.find(".numero").val() ?? "").trim();
+
+    if (numeroFila === valor) {
+      duplicado = true;
+      return false; // Detener .each()
+    }
+  });
+
+  if (duplicado) {
+    Swal.fire({
+      position: "top-end",
+      icon: "error",
+      title: "Este #Reclamo ya fue digitado en otra fila!",
+      showConfirmButton: false,
+      timer: 1500,
+    });
+
+    $(this).val("").focus();
+  }
+});
+
 async function apiRequest(url, cmd, params = {}, file = null) {
   try {
     const formData = new FormData();
@@ -478,7 +512,7 @@ async function buscarVehiculo(codigo) {
       return resp.pdata;
     }
 
-    console.warn(resp.pcmsg);
+    //console.warn(resp.pcmsg);
     return {};
   } catch (err) {
     console.error("Error buscando vehículo:", err);
@@ -499,7 +533,7 @@ async function buscarDocumento() {
       return resp.pdata;
     }
 
-    console.warn(resp.pcmsg);
+    //console.warn(resp.pcmsg);
     return {};
   } catch (err) {
     console.error("Error buscando vehículo:", err);
@@ -512,8 +546,6 @@ async function llenarFormulario() {
   //si el modo de la pantalla es u, entonces ir a buscar el documento
   const cmd = $("#cmd").val();
   const cid = $("#cid").val();
-  const est = $("#estadox").val();
-  // console.log(cmd, ", ", cid);
   if (cmd === "r" && cid > 0) {
     //cambiamos el estado del comando de R(ead) a U(pdate)
     //$("#cmd").val("u");
@@ -531,6 +563,8 @@ async function llenarFormulario() {
       $("#monedax").val(response.encabezado.id_moneda);
       $("#aniox").val(response.encabezado.anio);
       $("#tmpFile").val(response.encabezado.archivo);
+      const est = response.encabezado.id_estado;
+
       //si tenemos un archivo previamente cargado lo mostramos
       if ($("#tmpFile").val() !== "" && $("#tmpFile").val() !== "none") {
         result.innerHTML = archivoMostrar(response.encabezado.archivo);
@@ -693,8 +727,10 @@ function getListAuthorize() {
 
     // Check if the authorization checkbox is selected
     let chk = fila.find(".autoriza").is(":checked");
+    let estado = fila.find("td:eq(4)").text().trim();
+    console.log("estado: ", estado);
 
-    if (chk) {
+    if (chk && estado !== "Autorizado") {
       detalles.push({
         codigo: fila.find("td:eq(0)").text().trim(),
       });
@@ -708,7 +744,7 @@ function getListAuthorize() {
 
 async function autorizar() {
   const documentos = getListAuthorize();
-  console.log(documentos);
+  //console.log(documentos);
   if (documentos.length !== 0) {
     const resp = await apiRequest(
       "deducible/api_dedu.php",

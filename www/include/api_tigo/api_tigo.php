@@ -1,7 +1,7 @@
 <?php
 //FECHA                       DEVELOPER                   DESCRIPCION
 //09-11-2026                  Moises Gamez                INC-20261109 - Creacion de API TIGO para SMSS reformulada como Object
-
+//26-11-2026                  Moises Gamez                INC-20261126 - Validar el numero de motorista no vaya vacio, error reportado por VPENA
 
 require_once('include/framework.php');
 require_once('include/helpers.php');
@@ -75,10 +75,16 @@ class Api_tigo
                 $info_motorista = getUsuario($id_usuario);
                 if ($info_motorista) {
                     $usuario_motorista = $info_motorista['usuario'];
-                    $telefono_motorista = $info_motorista['telefono'];
-                    if (validateNumberBySize($telefono_motorista, 8)) { //funcion del framework.php                                                                     
-                        $this->send_smss($telefono_motorista, $mensaje);
-                        bitacora_sistema('domicilio_mant.php', 'Mensaje enviado por smss a: ' . $telefono_motorista);
+                    //Se agrega trim para votar espacios vacios
+                    $telefono_motorista = trim($info_motorista['telefono']);
+                    //se revisa que no este vacia la cadena
+                    if ($telefono_motorista !== '' || !empty($telefono_motorista)) {
+                        if (validateNumberBySize($telefono_motorista, 8)) { //funcion del framework.php                                                                     
+                            $this->send_smss($telefono_motorista, $mensaje);
+                            bitacora_sistema('domicilio_mant.php', 'Mensaje enviado por smss a: ' . $telefono_motorista);
+                        }
+                    } else {
+                        bitacora_sistema('domicilio_mant.php', 'Motorista sin telefono.' . $telefono_motorista);
                     }
                 } else {
                     bitacora_sistema('domicilio_mant.php', 'No se encontro informacion del motorista');

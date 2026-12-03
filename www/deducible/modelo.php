@@ -3,6 +3,14 @@
 //2026-11-16               Moises Gamez               INC-20261116 Desarrollar pantallas y logica de DEDUCIBLES
 
 $modelPath = dirname(__DIR__) . '/include/framework.php';
+
+function asset_url(string $relativePath): string
+{
+    $fullPath = __DIR__ . '/' . ltrim($relativePath, '/');
+    $version = file_exists($fullPath) ? filemtime($fullPath) : time();
+    return $relativePath . '?v=' . $version;
+}
+
 if (file_exists($modelPath)) {
     require_once $modelPath;
     //echo "Model loaded successfully!";
@@ -51,6 +59,7 @@ function getEncabezado($cid)
             'codigo_alterno' => $row['codigo_alterno'],
             'id_tienda' => $row['id_tienda'],
             'tienda' => $row['tienda'],
+            'sap_almacen' => $row['sap_almacen'],
             'monto' => $row['monto'],
             'id_moneda' => $row['id_moneda'],
             'moneda' => $row['moneda'],
@@ -59,7 +68,10 @@ function getEncabezado($cid)
             'usuario' => $row['usuario'],
             'descripcion2' => $row['descripcion2'],
             'total' => $row['total'],
-            'archivo' => $row['archivo']
+            'archivo' => $row['archivo'],
+            'observaciones' => $row['observaciones'],
+            'sap_sinc' => $row['sap_sinc'],
+            'procesado_sap' => $row['procesado_sap']
         ];
     }
 

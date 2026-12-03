@@ -1,10 +1,12 @@
 <?php
 //FECHA                DEVELOPER                    DESCRIPCION
 //2026-11-11           Moises Gamez                 Se cambio string año, por una captura de fecha desde php.
+//2026-12-02           Moises Gamez                 Se agrego que no guarde nada de cache
 
-header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
-header("Cache-Control: post-check=0, pre-check=0", false);
-header("Pragma: no-cache");
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Cache-Control: post-check=0, pre-check=0', false);
+header('Pragma: no-cache');
+header('Expires: Sat, 01 Jan 2000 00:00:00 GMT');
 // FUNCIONES
 //#######################################################
 function salida_json($stud_arr)
@@ -382,8 +384,7 @@ if (isset($_REQUEST["a"])) {
 <head>
     <meta charset="utf-8">
     <meta http-equiv="x-ua-compatible" content="ie=edge">
-    <meta name="viewport"
-        content="width=device-width, initial-scale=1.0,, maximum-scale=1.0, user-scalable=0 shrink-to-fit=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <meta name="description" content="Online System">
     <meta name="author" content="">
     <meta name="robots" content="none" />
@@ -407,7 +408,7 @@ if (isset($_REQUEST["a"])) {
         <div id="login1" class="card">
             <div class="card-body login-card-body">
                 <div class="text-center mb-4 login-titulo">
-                    <img src="img/logo.png" alt="" class="   mb-2 mt-2" width="200">
+                    <img src="img/logo.png" alt="INGLOSA" class="mb-2 mt-2" width="200">
                     <hr>
                 </div>
 
@@ -429,7 +430,6 @@ if (isset($_REQUEST["a"])) {
                 <a href="#" id="login-btn" class="btn btn-primary btn-block"
                     onclick="login();  return false;">Ingresar</a>
 
-                <p>&nbsp;</p>
 
 
 
@@ -456,8 +456,6 @@ if (isset($_REQUEST["a"])) {
                     onclick="recover();  return false;">Recuperar Contraseña</a>
 
 
-                <p>&nbsp;</p>
-                <p>&nbsp;</p>
                 <a href="#" class="" onclick="login_show(); return false; ">Regresar</a>
 
             </div>
@@ -467,24 +465,22 @@ if (isset($_REQUEST["a"])) {
 
 
 
-        <p class="mt-5 mb-1 text-muted text-center">&copy;
+        <p class="login-legal text-center">&copy;
             <?php $year = date("Y");
             echo ".::INGLOSA::. " . $year; ?>
         </p>
-        <p class="mt-1 mb-3 text-muted text-center">RESPALDO GARANTIA E INNOVACION
+        <p class="login-tagline text-center">RESPALDO GARANTIA E INNOVACION
         </p>
-
-        <div class="row">
-            <div class="col-sm">
-                <table>
-                    <tr>
-                        <td><img class="rounded float-left mr-1" src="img/hertz.jpg" style="height:35px"></td>
-                        <td><img class="rounded float-right mr-1" src="img/dollar.jpg" style="height:35px"></td>
-                        <td><img class="rounded float-right mr-1" src="img/thrifty.jpg" style="height:35px"></td>
-                        <td><img class="rounded float-right mr-1" src="img/carshop.jpg" style="height:35px"></td>
-                    </tr>
-                </table>
-            </div>
+        <!--
+        <div class="login-brands" aria-label="Marcas">
+            <img src="img/hertz.jpg" alt="Hertz">
+            <img src="img/dollar.jpg" alt="Dollar">
+            <img src="img/thrifty.jpg" alt="Thrifty">
+            <img src="img/carshop.jpg" alt="Carshop">
+        </div>
+        -->
+        <div class="login-brands" aria-label="Marcas">
+            <img src="img/marcas_inglosa.png" alt="Marcas Inglosa">
         </div>
     </form>
 
@@ -497,7 +493,19 @@ if (isset($_REQUEST["a"])) {
 
     <script type="text/javascript">
 
+        window.addEventListener("DOMContentLoaded", () => {
+            const reloadKey = "page_force_reloaded_v1";
+
+            if (!sessionStorage.getItem(reloadKey)) {
+                sessionStorage.setItem(reloadKey, "1");
+
+                const url = new URL(window.location.href);
+                url.searchParams.set("_cb", Date.now().toString());
+                window.location.replace(url.toString());
+            }
+        });
         $(document).ready(function () {
+
 
             $.ajaxSetup({
                 cache: false

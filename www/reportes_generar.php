@@ -1322,7 +1322,15 @@ if (tiene_permiso($reporte)) {
                 $errores .= "debe ingresar las fechas";
             }
             if (!es_nulo($id_motorista)) {
-                $where .= ' AND  (inspeccion.id_usuario=' . $id_motorista . ")";
+                if ((int) $_SESSION["grupo_id"] !== 3) {
+                    $where .= ' AND  (inspeccion.id_usuario=' . $id_motorista . ")";
+                } else {
+                    $where .= ' AND  (inspeccion.id_usuario=' . $_SESSION["usuario_id"] . ")";
+                }
+
+            } else {
+                if ((int) $_SESSION["grupo_id"] === 3)
+                    $where .= ' AND  (inspeccion.id_usuario=' . $_SESSION["usuario_id"] . ")";
             }
 
             if (!es_nulo($id_tienda)) {
@@ -1366,7 +1374,7 @@ if (tiene_permiso($reporte)) {
      
          ORDER BY usuario.nombre
              ";
-
+                //file_put_contents("mysql.txt", $sql);
                 $result = sql_select($sql);
                 if ($result != false) {
                     if ($result->num_rows > 0) {
@@ -3517,6 +3525,7 @@ if (tiene_permiso($reporte)) {
 
             $sql = "SELECT 
                     ventas.id,
+                    case when venta_cont_cred = 1 then 'CONTADO' else 'CREDITO' end tipo_venta,
                     if(ventas.tipo_ventas_reparacion = 1, 'Reparacion', 'Ventas') tipo,
                     ventas.fecha_vendido fecha_venta,
                     ifnull(ventas_contratos.numero_contrato,'SIN CONTRATO') numero_contrato,
@@ -3553,7 +3562,8 @@ if (tiene_permiso($reporte)) {
                         $reporte_datos .= '<table id="genreporte' . $reporte . '" class="table table-striped table-sm table-responsive">';
                         //HEADER
                         $reporte_datos .= "<thead><tr>";
-                        $reporte_datos .= "<th>Tipo</th>";
+                        $reporte_datos .= "<th>Origen</th>";
+                        $reporte_datos .= "<th>TipoVenta</th>";
                         $reporte_datos .= "<th>FechaVenta</th>";
                         $reporte_datos .= "<th>Contrato</th>";
                         $reporte_datos .= "<th>Sucursal</th>";
@@ -3578,6 +3588,7 @@ if (tiene_permiso($reporte)) {
                             $color_cliente = (($row['codigo_cliente'] === 'SIN CLIENTE ASIGNADO') ? "style='background-color: #FF8C00'; color: #FFFFFF;" : '');
                             $reporte_datos .= "<tr>";
                             $reporte_datos .= '<td>' . $row['tipo'] . '</td>';
+                            $reporte_datos .= '<td>' . $row['tipo_venta'] . '</td>';
                             $reporte_datos .= '<td align="center" style="white-space: nowrap;">' . formato_fechahoraT_de_mysql($row['fecha_venta']) . '</td>';
                             $reporte_datos .= '<td ' . $color_contrato . '>' . $row['numero_contrato'] . '</td>';
                             $reporte_datos .= '<td>' . $row['tienda'] . '</td>';

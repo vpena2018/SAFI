@@ -2633,6 +2633,7 @@ if ($accion == "g") {
                                     }
                                 }
 
+                                echo campo("pantalla", ("Pantalla"), 'hidden', 'Ventas', ' ', '');
                                 echo campo("id", ("Codigo"), 'hidden', $id, ' ', '');
 
                                 ?>
@@ -3627,8 +3628,9 @@ if ($accion == "g") {
                 var cid = $('#id').val();
                 var id_estado = $('#id_estado').val();
                 var id_producto = $('#id_producto').val();
+                var pantalla = $('#pantalla').val();
                 if (cid > 0) {
-                    $('#nav_comprobantes_pago').load('ventas_comprobantes_pago.php?cid=' + cid + '&id_estado=' + id_estado + '&id_producto=' + id_producto);
+                    $('#nav_comprobantes_pago').load('ventas_comprobantes_pago.php?cid=' + cid + '&id_estado=' + id_estado + '&id_producto=' + id_producto + '&pantalla=' + pantalla);
                 }
             }
 

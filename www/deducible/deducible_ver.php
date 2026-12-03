@@ -126,6 +126,8 @@ try {
                     $td = '<td style="text-align: center;">' . '<input type="checkbox" class="form-check-input autoriza">' . '</td>';
                 }
 
+
+
                 while ($row = $result->fetch_assoc()) {
 
                     if ($row["estado"] === 'Solicitado') {
@@ -137,6 +139,45 @@ try {
                     }
 
                     $btn = "btn-outline-secondary";
+
+                    $sinArchivo = in_array((string) $row["archivo"], ['', 'none'], true);
+                    $estadoFinal = in_array($row["estado"], ['Autorizado', 'Anulado'], true);
+                    /*
+                                        $aseguradora = '<a href="' . $row["archivo"] . '" class="ml-1 btn btn-sm btn-outline-primary " target="_blank" el="noopener noreferrer">' . '⬇️ ASEGURADORA' . '</a>';
+                                        if ((string) $row["archivo"] === '' || (string) $row["archivo"] === 'none') {
+                                            $aseguradora = bootstrap_component('badge', 'danger', 'SIN ARCHIVO DE POLIZA');
+                                        }
+
+                                        //dejamos como disabled el checkbox para el usuario autorizador
+                                        if ($autoriza_documento && ((string) $row["archivo"] === '' || (string) $row["archivo"] === 'none'))
+                                            $td = '<td style="text-align: center;">' . '<input type="checkbox" class="form-check-input autoriza my-disabled "><label class="form-check-label">Sin poliza</label>' . '</td>';
+                                        else
+                                            $td = '<td style="text-align: center;">' . '<input type="checkbox" class="form-check-input autoriza">' . '</td>';
+
+                                        if ($row["estado"] === 'Autorizado' || $row["estado"] === 'Anulado')
+                                            $td = '<td style="text-align: center;">' . '<input type="checkbox" checked class="form-check-input autoriza my-disabled ">' . '</td>';
+                                        */
+                    // Archivo de aseguradora
+                    $aseguradora = $sinArchivo
+                        ? bootstrap_component('badge', 'danger', 'SIN ARCHIVO DE POLIZA')
+                        : '<a href="' . $row["archivo"] . '" class="ml-1 btn btn-sm btn-outline-primary" target="_blank" rel="noopener noreferrer">⬇️ ASEGURADORA</a>';
+
+                    // Checkbox de autorización
+                    $clase = ($estadoFinal || ($autoriza_documento && $sinArchivo))
+                        ? 'my-disabled'
+                        : '';
+
+                    $checked = $estadoFinal ? 'checked' : '';
+
+                    $label = ($autoriza_documento && $sinArchivo && !$estadoFinal)
+                        ? '<label class="form-check-label">Sin poliza</label>'
+                        : '';
+
+                    $td = '<td style="text-align:center;">
+    <input type="checkbox" ' . $checked . ' class="form-check-input autoriza ' . $clase . '">
+    ' . $label . '
+</td>';
+
                     $datos .= '<tr>';
                     $datos .= '<td align="center"><a  href="#" onclick="forma_abrir(\'Editar Deducible\',\'' . $row["id"] . '\',\'r\'); return false;" class="btn ' . $btn . ' ">' . $row["id"] . '</a></td>';
                     $datos .= $td;
@@ -149,7 +190,7 @@ try {
                     $datos .= '<td> ' . $row["moneda"] . '</td>';
                     $datos .= '<td align="right">' . number_format(((float) $row["total"]), 2, '.', ',') . '</td>';
                     $datos .= '<td><a  href="#" onclick="deducible_pdf(\'' . $row["id"] . '\'); return false;" class="btn btn-sm btn-outline-primary " target="_blank" el="noopener noreferrer">' . '⬇️ REPORTE' . '</a>' .
-                        '<a href="' . $row["archivo"] . '" class="ml-1 btn btn-sm btn-outline-primary " target="_blank" el="noopener noreferrer">' . '⬇️ ASEGURADORA' . '</a>' . '</td>';
+                        $aseguradora . '</td>';
                     $datos .= '</tr>';
                 }
 
@@ -281,7 +322,10 @@ try {
     </div>
 
 
+    <!--
     <script src="deducible/script_dedu.js"></script>
+                        -->
+    <script src="<?= htmlspecialchars(asset_url('deducible/script_dedu.js')) ?>" defer></script>
     <?php if (tiene_permiso(206)): ?>
 
         <script>
@@ -290,14 +334,21 @@ try {
                 $("#btn-filtro").trigger("click");
 
                 $('#pagina-botones').html(`
-        <a href="#"
-           onclick="forma_abrir('Registrar Nuevo Deducible','0','c'); return false;"
-           class="btn btn-secondary mr-2 mb-2 xfrm">
+                    <a href="#"
+                    onclick="forma_abrir('Registrar Nuevo Deducible','0','c'); return false;"
+                    class="btn btn-secondary mr-2 mb-2 xfrm">
 
-            <i class="fa fa-plus"></i> Nuevo
+                        <i class="fa fa-plus"></i> Nuevo
 
-        </a>
-    `);
+                    </a>
+                `);
+
+                $("#estado").on("change", function () {
+                    const estado = $(this).val();
+                    if ((estado === "2" || estado === 2) || (estado === "5" || estado === 5)) {
+                        $("#btn-autorizar").hide();
+                    }
+                });
 
             });
         </script>

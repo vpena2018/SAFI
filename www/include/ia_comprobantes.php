@@ -677,7 +677,7 @@ function guardar_comprobante_pago($id_venta, $archivo, $banco, $fecha_mysql, $re
                 " . GetSQLValue($fecha_mysql, 'date') . ",
                 " . GetSQLValue($referencia, 'text') . ",
                 " . GetSQLValue(round(floatval($monto), 2), 'double') . ",
-                " . GetSQLValue($origen_datos === 'ia' ? 'ia' : 'manual', 'text') . ",
+                " . GetSQLValue($origen_datos, 'text') . ",
                 " . GetSQLValue($ia_raw, 'text') . ",
                 " . intval($id_usuario) . ",                
                 NOW(),

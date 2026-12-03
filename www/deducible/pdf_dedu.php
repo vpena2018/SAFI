@@ -4,6 +4,7 @@
 
 
 require_once __DIR__ . '/modelo.php';
+require_once dirname(__DIR__) . '/include/framework.php';
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 
 use Dompdf\Dompdf;
@@ -61,7 +62,7 @@ function generarPDF($cid)
 
         // Header information
         $lote = $esc($encabezado['num_lote'] ?? '');
-        $fecha = $esc($encabezado['fecha'] ?? '');
+        $fecha = $esc(formato_fecha_de_mysql($encabezado['fecha']) ?? '');
         $estado = $esc($encabezado['estado'] ?? '');
         $proveedor = $esc($encabezado['proveedor'] ?? '');
         $tipo = $esc($encabezado['codigo_alterno'] ?? '');
@@ -91,7 +92,8 @@ function generarPDF($cid)
         }
 
         //Tipo de moneda
-        $currency = ((string) $encabezado['codigo_alterno'] === 'Dolar' ? '$. ' : 'L. ');
+        //$currency = ((string) $encabezado['codigo_alterno'] === 'Dolar' ? '$. ' : 'L. ');
+        $currency = ((string) $moneda === 'Dolar' ? '$ ' : 'L ');
 
         // Build detail rows
         $filas = '';
@@ -298,11 +300,11 @@ function generarPDF($cid)
                 <thead>
                     <tr>
                         <th width="5%">#</th>
-                        <th width="12%">Código</th>
-                        <th width="12%">Número</th>
-                        <th width="15%">Vehículo</th>
-                        <th width="36%">Descripción</th>
-                        <th width="20%">Monto</th>
+                        <th width="10%">Código</th>
+                        <th width="10%">#Reclamo</th>
+                        <th width="9%">Vehículo</th>
+                        <th width="50%">Descripción</th>
+                        <th width="9%">Monto</th>
                     </tr>
                 </thead>
 
@@ -362,7 +364,7 @@ function generarPDF($cid)
         // Generate PDF
         $dompdf->loadHtml($html, 'UTF-8');
 
-        $dompdf->setPaper('A4', 'landscape');
+        $dompdf->setPaper('A4', 'portrait');
 
         $dompdf->render();
 

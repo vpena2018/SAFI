@@ -2611,6 +2611,7 @@ if ($accion == "d") {
                                     $disable_vencarshop = ' my-disabled ';
                                 }
 
+                                echo campo("pantalla", ("Pantalla"), 'hidden', 'Reparacion', ' ', '');
                                 echo campo("id", ("Codigo"), 'hidden', $id, ' ', '');
                                 echo campo("id_estado_anterior_reproceso", "Estado Anterior Reproceso", 'hidden', $id_estado_anterior_reproceso, ' ', '');
                                 echo campo("fecha", "Fecha", 'hidden', $fecha, ' ', '');
@@ -3601,8 +3602,9 @@ if ($accion == "d") {
                 if (eltab == 'nav_comprobantes_pago') {
                     var cid = $('#id').val();
                     var id_estado = $('#id_estado').val();
+                    var pantalla = $('#pantalla').val();
                     if (cid > 0) {
-                        $('#nav_comprobantes_pago').load('ventas_comprobantes_pago.php?cid=' + cid + '&id_estado=' + id_estado);
+                        $('#nav_comprobantes_pago').load('ventas_comprobantes_pago.php?cid=' + cid + '&id_estado=' + id_estado + '&pantalla=' + pantalla);
                     }
                 }
 

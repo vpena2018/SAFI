@@ -1,7 +1,11 @@
 <?php
-header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
-header("Cache-Control: post-check=0, pre-check=0", false);
-header("Pragma: no-cache");
+//FECHA                DEVELOPER                    DESCRIPCION
+//2026-12-02           Moises Gamez                 Se agrego que no guarde nada de cache
+
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Cache-Control: post-check=0, pre-check=0', false);
+header('Pragma: no-cache');
+header('Expires: Sat, 01 Jan 2000 00:00:00 GMT');
 require_once('include/framework.php');
 
 get_porcentajes_sistema();
@@ -438,7 +442,7 @@ $forzar_cambio_clave = (isset($_SESSION['force_pwd_change']) && intval($_SESSION
                 <div class="row">
 
                     <div class="col-10 text-left">
-                        <p class="text-muted ">&copy; 2021 -
+                        <p class="text-muted ">&copy; <?php echo date('Y'); ?> -
                             <?php echo app_title . " <small>v. " . app_version . "</small>"; ?>
                         </p>
                     </div>
