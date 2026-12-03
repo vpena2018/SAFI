@@ -1,5 +1,9 @@
 # Bitacora de cambios
 
+## 2026-11-25
+- Se actualizo la presentacion del login en `index.php` y `css/index.css`: fondo con gradientes, tarjeta con entrada y sombras suaves, campos y boton con estados de foco, y pie adaptable con las marcas. Se conservaron los IDs, eventos y scripts usados por el inicio de sesion y la recuperacion de contrasena.
+- Se mejoro la presentacion de `dashboard.php` con estilos compatibles con Bootstrap 4.5: encabezado del resumen, jerarquia visual para indicadores y tarjeta del grafico, y ajustes responsivos. Se refino la legibilidad de Chart.js 2.9.3 (leyenda, rejilla, ejes y tooltip) manteniendo las consultas, los datos y el tipo de grafico existentes.
+
 ## 2026-09-07
 - **No se permite registrar comprobantes de pago cuando la venta ya esta en estado "Vendido entregado" (id_estado=20)**. Se agrego `venta_comprobante_pago_bloqueada($cid)` en `ventas_comprobantes_pago.php`: si la venta esta en ese estado, devuelve un mensaje explicativo; si no, cadena vacia. Se aplica en 3 lugares: (1) la vista oculta el boton "Subir Comprobante" y muestra el mensaje en su lugar; (2) la accion `extraer_comprobante` (leer con IA) lo rechaza antes de gastar una llamada a la IA; (3) la accion `guardar_comprobante` lo vuelve a validar en el servidor (el boton oculto es solo ayuda visual, se puede saltar mandando la peticion directo). Probado contra la base de datos real: venta 132 (estado 20) bloqueada con el mensaje correcto; venta 966 (otro estado) sigue funcionando normal.
 
