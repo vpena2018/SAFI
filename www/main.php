@@ -5,7 +5,8 @@
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Cache-Control: post-check=0, pre-check=0', false);
 header('Pragma: no-cache');
-header('Expires: Sat, 01 Jan 2000 00:00:00 GMT');
+header('Expires: 0');
+//header('Expires: Sat, 01 Jan 2000 00:00:00 GMT');
 require_once('include/framework.php');
 
 get_porcentajes_sistema();
@@ -512,6 +513,59 @@ $forzar_cambio_clave = (isset($_SESSION['force_pwd_change']) && intval($_SESSION
             <?php echo get_array_horario(); ?>
         ];
 
+        function reloadAfterLogin() {
+            window.location.replace(
+                window.location.pathname + '?_=' + new Date().getTime()
+            );
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            //console.log("Checking if page needs to be force reloaded");
+            const reloadKey = "page_force_reloaded_v2";
+
+            if (!sessionStorage.getItem(reloadKey)) {
+                sessionStorage.setItem(reloadKey, "1");
+                //console.log("Forcing page reload");
+                const url = new URL(window.location.href);
+                url.searchParams.set("_cbx", Date.now().toString());
+                window.location.replace(url.toString());
+            }
+        });
+
+        function configurarAutoCierreModal(selectorModal, tiempoMs) {
+            const $modal = $(selectorModal);
+            if (!$modal.length) return;
+
+            const namespace = '.idle_' + $modal.attr('id');
+            const events = [
+                'mousemove' + namespace,
+                'mousedown' + namespace,
+                'keydown' + namespace,
+                'scroll' + namespace,
+                'touchstart' + namespace
+            ].join(' ');
+
+            let idleTimer = null;
+
+            function resetIdleTimer() {
+                clearTimeout(idleTimer);
+                idleTimer = setTimeout(function () {
+                    $modal.modal('hide');
+                }, tiempoMs);
+            }
+
+            $modal.on('shown.bs.modal', function () {
+                resetIdleTimer();
+                $(document).off(namespace).on(events, resetIdleTimer);
+            });
+
+            $modal.on('hidden.bs.modal', function () {
+                clearTimeout(idleTimer);
+                idleTimer = null;
+                $(document).off(namespace);
+            });
+        }
+
         $(document).ready(function () {
 
             $.ajaxSetup({
@@ -554,9 +608,17 @@ $forzar_cambio_clave = (isset($_SESSION['force_pwd_change']) && intval($_SESSION
                 // dispositivo no es compatible
             }
 
+            // Actualiza la alerta de RentWorks cada cierto intervalo de tiempo
             const INTERVALO_TIEMPO = 10 * 60 * 1000;
             setInterval(actualizarAlertaRentWorks, INTERVALO_TIEMPO);
             actualizarAlertaRentWorks();
+
+            // Tiempo de inactividad para cerrar modales automáticamente
+            const IDLE_TIME_MS = 3 * 60 * 1000;
+
+            // Inicializar ambos modales
+            configurarAutoCierreModal('#ModalWindow', IDLE_TIME_MS);
+            configurarAutoCierreModal('#ModalWindow2', IDLE_TIME_MS);
 
         });
 
@@ -581,7 +643,7 @@ $forzar_cambio_clave = (isset($_SESSION['force_pwd_change']) && intval($_SESSION
                     console.error('Error al actualizar el estado de RentWorks:', error);
                 });
         }
-
+        //reloadAfterLogin();
     </script>
 
 

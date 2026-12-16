@@ -668,6 +668,7 @@ function guardar_comprobante_pago($id_venta, $archivo, $banco, $fecha_mysql, $re
     if ($carro)
         $codigo_carro = $carro["codigo_alterno"];
 
+    //Estado activo por defecto es 2 (si el usuario no guardo la venta, con este valor no se mostrara el comprobante en la lista)
     $sql = "INSERT INTO ventas_comprobantes_pago
                 (id_venta, archivo, banco, fecha_comprobante, referencia, monto, origen_datos, ia_respuesta_raw, id_usuario, fecha_registro, activo, id_producto)
             VALUES (
@@ -681,7 +682,7 @@ function guardar_comprobante_pago($id_venta, $archivo, $banco, $fecha_mysql, $re
                 " . GetSQLValue($ia_raw, 'text') . ",
                 " . intval($id_usuario) . ",                
                 NOW(),
-                1,
+                2,
                 " . GetSQLValue($codigo_carro, 'text') . "
             )";
 

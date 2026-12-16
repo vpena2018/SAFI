@@ -87,7 +87,10 @@ if (isset($_REQUEST['id_producto'])) {
         $vehiculo = $producto['codigo_alterno'];
     }
 }
-file_put_contents("idproducto.txt", 'Idprod: ' . $id_producto);
+
+$id_estado_db = intval(get_dato_sql("ventas", "id_estado", " where id=" . $cid));
+
+//file_put_contents("estadodb.txt", 'estado DB: ' . $id_estado_db);
 // Arma el HTML del contador + tabla de comprobantes registrados. Se usa tanto en la
 // vista completa como en la accion "tabla" (refresco parcial, sin recargar el widget
 // de subida ni el modal, para no perder una cola de archivos que se este subiendo).
@@ -825,6 +828,7 @@ $foto = get_dato_sql('ventas', 'foto', ' where id=' . $cid);
      parciales). recibo_elegir_archivo() indica para que comprobante es antes de abrirlo. -->
 <input type="file" id="fileupload_recibo" accept="application/pdf,.pdf" style="display:none">
 <input type="hidden" id="recibo_id_comprobante_actual" value="0">
+<?php echo campo("id_estado_db", "EstadoAnteriorDB", 'hidden', $id_estado_db, ' ', ''); ?>
 
 
 <!-- ============================================================================
@@ -966,6 +970,7 @@ $foto = get_dato_sql('ventas', 'foto', ' where id=' . $cid);
             if (!json) { return; }
             var cupos = parseInt(json.cupos_disponibles, 10) || 0;
             var $widget = $('#fileupload_comprobante');
+
             if (cupos <= 0) {
                 $('#archivocomprobante').html(
                     '<label class="font-weight-bold d-block">Comprobante de Pago</label>'
@@ -1074,13 +1079,38 @@ $foto = get_dato_sql('ventas', 'foto', ' where id=' . $cid);
         $('#comprobante_monto').prop('readonly', montoLeido);
     }
 
+    async function mostrarAlertaEstado() {
+        const respuesta = await fetch('ventas_api.php?cmd=buscar&tbl=ventas&fld=id_estado&cid=' + $('#id').val());
+        const data = await respuesta.json();
+
+        const version_db = data && data.pdata ? parseInt(data.pdata.version) : 0;
+        const version_anterior = Number($("#version").val());
+
+        console.log('version anterior:', version_anterior, 'version db:', version_db);
+
+        if (version_anterior !== version_db) {
+
+            return true;
+        }
+        return false;
+    }
+
     // Le pide al servidor que lea el comprobante con IA (banco/fecha/referencia/monto) y abre el
     // dialogo de confirmacion con esos datos ya precargados (o vacios si la IA no esta disponible/no
     // pudo leerlo, para que el usuario los escriba a mano).
-    function comprobante_pedir_datos(archivo) {
+    async function comprobante_pedir_datos(archivo) {
 
         var cid = $('#id').val();
         var id_producto = $('#id_producto').val();
+        const est = await mostrarAlertaEstado();
+        if (est) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Cambio de estado detectado',
+                html: 'La venta ha cambiado de estado. Actualice la página y vuelva a intentar.',
+            });
+            return;
+        }
         //debugger;
         cargando_ia(true, 'Leyendo el comprobante de pago...');
         $.ajax({
@@ -1219,6 +1249,10 @@ $foto = get_dato_sql('ventas', 'foto', ' where id=' . $cid);
 
                     if (json && json.pcode == 1) {
                         mytoast('success', json.pmsg, 3000);
+                        SweetAlert.fire({
+                            icon: 'warning',
+                            title: 'Para ver el comprobante, recuerda, debes guardar el registro en estado: (en negociacion).',
+                        });
                         resolve(true);
                     } else {
                         if (json && json.pduplicado) {

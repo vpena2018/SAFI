@@ -110,6 +110,10 @@ if ($accion == "1") {
         }
     }
 
+    // Auditor ADPC: solo inspecciones ya auditadas
+    if (isset($_REQUEST['auditor_adpc']) and $_REQUEST['auditor_adpc'] == "1") {
+        $filtros .= " AND inspeccion.id_usuario_auditado IS NOT NULL AND inspeccion.id_usuario_auditado>0 ";
+    }
 
 
     if ($pagina >= 1) {
@@ -306,9 +310,11 @@ if ($accion == "1") {
 
                     <div class="col-sm">
                         <?php
-                        if ((int) $_SESSION["grupo_id"] !== 3)
+                        $ids = $_SESSION["usuario_id"];
+                        if ((int) $_SESSION["grupo_id"] === 3)
+                            echo campo("id_usuario", "Motorista", 'select2', valores_combobox_db('usuario', '', 'nombre', ' where activo=1 and (grupo_id=3 or perfil_adicional=3) and id=' . $ids, '', 'Todos'), ' ', ' onkeypress="buscarfiltro(event,\'btn-filtro\');"');
+                        else
                             echo campo("id_usuario", "Motorista", 'select2', valores_combobox_db('usuario', '', 'nombre', ' where activo=1 and (grupo_id=3 or perfil_adicional=3)', '', 'Todos'), ' ', ' onkeypress="buscarfiltro(event,\'btn-filtro\');"');
-
                         ?>
                     </div>
 
@@ -318,6 +324,12 @@ if ($accion == "1") {
 
 
                 <div class="row">
+                    <div class="col-sm">
+                        <?php
+                        if (tiene_permiso(167)) //permiso para auditor ADPC
+                            echo campo("auditor_adpc", "Auditor ADPC", 'checkbox', '1', ' ', ' ');
+                        ?>
+                    </div>
                     <div class="col-sm">
                         <?php
                         echo campo("id_empresa", "Marca", 'select', valores_combobox_texto(app_id_empresa, '', 'Todos'), ' ', ' onkeypress="buscarfiltro(event,\'btn-filtro\');"');

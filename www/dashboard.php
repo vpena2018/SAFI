@@ -182,7 +182,8 @@ if (tiene_permiso(1)) {
           <span class="info-box-icon bg-info elevation-1"><i class="fas fa-calculator" style="color:white"></i></span>
 
           <div class="info-box-content">
-            <span class="info-box-text">Total de Vehiculos en Taller</span>
+            <span class="info-box-text"><a href="#" onclick="abrir_resumen('Total de Vehiculos en Taller','r1')">Total de
+                Vehiculos en Taller</a></span>
             <span class="info-box-number">
               <?php echo formato_numero($row_servicio['total']); ?>
 
@@ -200,7 +201,8 @@ if (tiene_permiso(1)) {
               style="color:white"></i></span>
 
           <div class="info-box-content">
-            <span class="info-box-text">Pendientes de Autorizar</span>
+            <span class="info-box-text"><a href="#" onclick="abrir_resumen('Pendientes de Autorizar','r2')">Pendientes de
+                Autorizar</a></span>
             <span class="info-box-number">
               <?php echo formato_numero($row_servicio['pendiente']); ?>
 
@@ -243,7 +245,7 @@ if (tiene_permiso(1)) {
           <span class="info-box-icon bg-danger elevation-1"><i class="fas fa-car" style="color:white"></i></span>
 
           <div class="info-box-content">
-            <span class="info-box-text">Aprobado</span>
+            <span class="info-box-text"><a href="#" onclick="abrir_resumen('Aprobado','r3')">Aprobado</a></span>
             <span class="info-box-number"><?php echo formato_numero($row_servicio['aprobada']); ?>
 
             </span>
@@ -262,7 +264,7 @@ if (tiene_permiso(1)) {
           <span class="info-box-icon bg-success elevation-1"><i class="fas fa-car-alt" style="color:white"></i></span>
 
           <div class="info-box-content">
-            <span class="info-box-text">En Proceso</span>
+            <span class="info-box-text"><a href="#" onclick="abrir_resumen('En Proceso','r4')">En Proceso</a></span>
             <span class="info-box-number"><?php echo formato_numero($row_servicio['enproceso']); ?>
 
             </span>
@@ -277,7 +279,7 @@ if (tiene_permiso(1)) {
           <span class="info-box-icon bg-warning elevation-1"><i class="fas fa-car-crash" style="color:white"></i></span>
 
           <div class="info-box-content">
-            <span class="info-box-text">En Paro</span>
+            <span class="info-box-text"><a href="#" onclick="abrir_resumen('En Paro','r5')">En Paro</a></span>
             <span class="info-box-number"><?php echo formato_numero($row_servicio['paro']); ?> </span>
           </div>
           <!-- /.info-box-content -->
@@ -292,7 +294,7 @@ if (tiene_permiso(1)) {
           <span class="info-box-icon bg-primary elevation-1"><i class="fas fa-car-side" style="color:white"></i></span>
 
           <div class="info-box-content">
-            <span class="info-box-text">Externo</span>
+            <span class="info-box-text"><a href="#" onclick="abrir_resumen('Externo','r6')">Externo</a></span>
             <span class="info-box-number"><?php echo formato_numero($row_servicio['externo']); ?> </span>
           </div>
           <!-- /.info-box-content -->
@@ -315,12 +317,14 @@ if (tiene_permiso(1)) {
             </tr>
           </thead>
           <tbody>
-            <?php echo returnTbResEstados(); ?>
+            
           </tbody>
         </table>
       </div>
     </div>
+     
 -->
+
 
     <div class="row mt-4">
       <div class="col-12">
@@ -557,7 +561,14 @@ if (tiene_permiso(1)) {
     }
     )
 
-
+    function abrir_resumen(titulo, resumen, marca) {
+      console.log(resumen);
+      // Aquí puedes agregar la lógica para abrir el resumen correspondiente
+      modalwindow2(
+        titulo,
+        'dashboard_extdata.php?cmd=' + resumen + '&marca=' + marca
+      );
+    }
 
   </script>
   <?php

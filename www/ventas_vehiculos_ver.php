@@ -334,11 +334,17 @@ if ($accion == "1") {
                 );
 
             } else {
-
-                modalwindow2(
-                    'Registro Venta de Vehiculo',
-                    'ventas_mant.php?a=v&r=' + nuevo + '&cid=' + codigo
-                );
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Sin Acceso!!!',
+                    text: 'No tiene acceso a ver esta pantalla.'
+                });
+                /*
+                    modalwindow2(
+                        'Registro Venta de Vehiculo',
+                        'ventas_mant.php?a=v&r=' + nuevo + '&cid=' + codigo
+                    );
+                    */
                 /*            modalwindow2(
                                'Registro Venta de Vehiculooo',
                                'ventas_mant.php?a=v&r='+nuevo+'&cid='+codigo

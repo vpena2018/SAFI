@@ -1356,23 +1356,21 @@ if (tiene_permiso($reporte)) {
 
 
                 $sql = "SELECT usuario.id, usuario.nombre 
-         , inspeccion.fecha
-         , inspeccion.numero
-            ,(if(inspeccion.tipo_inspeccion=2,'Taller','Renta')) AS tipo
-   
-            
-            ,inspeccion_estado.nombre AS elestado
-            ,l2.nombre as finalizador
-            FROM inspeccion
-            LEFT OUTER JOIN inspeccion_estado ON (inspeccion.id_estado=inspeccion_estado.id)
-            LEFT OUTER JOIN usuario ON (inspeccion.id_usuario=usuario.id)
-            LEFT OUTER JOIN usuario l2 ON (inspeccion.id_usuario_completado=l2.id)
-            
-                         
-         WHERE inspeccion.fecha BETWEEN '$fdesde' AND '$fhasta'
-            $where
-     
-         ORDER BY usuario.nombre
+                             , inspeccion.fecha
+                             , pr.codigo_alterno vehiculo 
+                             , pr.nombre vehiculo_descripcion
+                             , inspeccion.numero
+                             ,(if(inspeccion.tipo_inspeccion=2,'Taller','Renta')) AS tipo            
+                             ,inspeccion_estado.nombre AS elestado
+                             ,l2.nombre as finalizador
+                        FROM inspeccion
+                        LEFT OUTER JOIN inspeccion_estado ON (inspeccion.id_estado=inspeccion_estado.id)
+                        LEFT OUTER JOIN usuario ON (inspeccion.id_usuario=usuario.id)
+                        LEFT OUTER JOIN usuario l2 ON (inspeccion.id_usuario_completado=l2.id)
+                        left outer join producto pr on (inspeccion.id_producto = pr.id)                                    
+                    WHERE inspeccion.fecha BETWEEN '$fdesde' AND '$fhasta'
+                        $where                
+                    ORDER BY usuario.nombre
              ";
                 //file_put_contents("mysql.txt", $sql);
                 $result = sql_select($sql);
@@ -1386,6 +1384,8 @@ if (tiene_permiso($reporte)) {
 
                         $reporte_datos .= "<thead><tr>";
                         $reporte_datos .= "<th>Fecha</th>";
+                        $reporte_datos .= "<th>Vehículo</th>";
+                        $reporte_datos .= "<th>Descripción</th>";
                         $reporte_datos .= "<th>Motorista Creador</th>";
                         $reporte_datos .= "<th>Motorista Finalizador</th>";
                         $reporte_datos .= "<th>Orden #</th>";
@@ -1400,11 +1400,13 @@ if (tiene_permiso($reporte)) {
 
                             $reporte_datos .= "<tr>";
                             $reporte_datos .= '<td style="white-space: nowrap;">' . formato_fecha_de_mysql($row['fecha']) . '</td>';
-                            $reporte_datos .= '<td align="center" >' . $row['nombre'] . '</td>';
-                            $reporte_datos .= '<td align="center" >' . $row['finalizador'] . '</td>';
-                            $reporte_datos .= '<td align="center" >' . $row['numero'] . '</td>';
-                            $reporte_datos .= '<td align="center" >' . $row['tipo'] . '</td>';
-                            $reporte_datos .= '<td align="center" >' . $row['elestado'] . '</td>';
+                            $reporte_datos .= '<td>' . $row['vehiculo'] . '</td>';
+                            $reporte_datos .= '<td>' . $row['vehiculo_descripcion'] . '</td>';
+                            $reporte_datos .= '<td>' . $row['nombre'] . '</td>';
+                            $reporte_datos .= '<td>' . $row['finalizador'] . '</td>';
+                            $reporte_datos .= '<td>' . $row['numero'] . '</td>';
+                            $reporte_datos .= '<td>' . $row['tipo'] . '</td>';
+                            $reporte_datos .= '<td>' . $row['elestado'] . '</td>';
 
 
                             $reporte_datos .= "</tr>";
@@ -3484,7 +3486,7 @@ if (tiene_permiso($reporte)) {
                 if (!es_nulo($fdesde) && !es_nulo($fhasta) && (int) $id_estado_ventavendedor !== 11) {
                     // Si ya hay condiciones previas, anteponemos " AND ", de lo contrario va limpio
                     $conector = !es_nulo($where) ? " AND " : "";
-                    $where .= " {$conector}ventas.fecha_vendido BETWEEN '$fdesde' AND '$fhasta' ";
+                    $where .= " {$conector}date(ventas.fecha_vendido) BETWEEN date('$fdesde') AND date('$fhasta') ";
                 }
 
                 // 3. Agregar campo de tienda si existe
@@ -3515,7 +3517,7 @@ if (tiene_permiso($reporte)) {
                 if (!es_nulo($fdesde) && !es_nulo($fhasta) && (int) $id_estado_ventavendedor !== 11) {
                     // Si ya hay condiciones previas, anteponemos " AND ", de lo contrario va limpio
                     $conector = !es_nulo($where) ? " AND " : "";
-                    $where .= " {$conector}ventas.fecha_vendido BETWEEN '$fdesde' AND '$fhasta' ";
+                    $where .= " {$conector}date(ventas.fecha_vendido) BETWEEN date('$fdesde') AND date('$fhasta') ";
                 }
             }
 

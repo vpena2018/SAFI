@@ -3,6 +3,7 @@
 // 2026-11-04           Moises Gamez              INC-20261104 Se agrego logica solicitada por Alejandra Barahona validar monto reserva.
 // 2026-11-06           Moises Gamez              INC-20261106 Se agrego validacion de monto reserva contra recibo cargado con IA.
 // 2026-11-20           Moises Gamez              INC-20261120 Se agrego validacion permiso201, para que Alejandra pueda montos menos de la reserva
+// 2026-12-11           Moises Gamez              INC-20261211 Se agrego validacion al momento de subir comprobante de pago, solicitado por VPENA
 
 require_once('include/framework.php');
 require_once('include/helpers.php');
@@ -14,1017 +15,6 @@ $tipos_docu = getTipoDocumentos();
 $nacionalidades = getNacionalidades();
 $clase_car = "";
 $prima_venta_clase = 0;
-
-/**
- * @return bool|array
- */
-function generarContratoVenta_old(
-    int $id_venta,
-    string $nombreUsuario,
-    string $apellidoUsuario,
-    string $usuarioSistema,
-    bool $persona_juridica,
-    bool $sologuardar = false
-) {
-    try {
-
-        $tipo_contrato = 0;
-
-        if ($persona_juridica) {
-            $tipo_contrato = 1;
-        }
-
-        $resContrato = sql_select("
-            SELECT id_contrato, id_venta, estado
-            FROM ventas_contratos
-            WHERE estado = 'ACTIVO'
-            and id_venta = $id_venta
-        ");
-
-        $resventa = sql_select("
-            SELECT id, id_estado
-            FROM ventas
-            WHERE id = $id_venta
-        ");
-
-        if (!$resContrato || $resContrato->num_rows >= 1) {
-
-
-            if ($resventa && $resventa->num_rows > 0) {
-
-                $rowVenta = $resventa->fetch_assoc();
-                $estado_venta = $rowVenta['id_estado'];
-
-                $resEstado = sql_select("
-                    SELECT generar_contrato
-                    FROM ventas_estado
-                    WHERE id = $estado_venta
-                ");
-
-                if ($resEstado && $resEstado->num_rows > 0) {
-
-                    $rowEstado = $resEstado->fetch_assoc();
-
-                    if ($rowEstado['generar_contrato'] != 1) {
-                        throw new Exception("El estado actual no permite generar contrato.");
-                    }
-                }
-            }
-
-
-
-            throw new Exception("ya existe un contrato activo para esta venta, favor anular el contrato actual para generar uno nuevo");
-        }
-
-        sql_update("START TRANSACTION");
-
-        /* ===============================
-           1️⃣ CONSULTA COMPLETA DE LA VENTA
-        =============================== */
-        $datos_venta = sql_select("
-            SELECT
-                ventas.id,
-                ventas.id_tienda,
-                ventas.precio_venta,
-                ventas.prima_venta,
-                ventas.cilindraje,
-
-                ventas.representante_legal_persona_juridica,
-                ventas.representante_legal_identidad,
-                ventas.representante_legal_profesion,
-                ventas.representante_legal_direccion,
-
-                ventas.nacionalidad_venta,
-                ventas.tipo_documento_ident_venta,
-
-                entidad.nombre   AS cliente_nombre,
-                entidad.identidad      AS identidad_cliente,
-                entidad.direccion AS direccion_cliente,
-                entidad.codigo_alterno AS codigo_cliente,
-                entidad.telefono AS telefono_cliente,
-                entidad.ciudad AS ciudad_venta,
-
-                producto.codigo_alterno AS cod_vehiculo,
-                producto.cilindrada,
-                producto.placa,
-                producto.marca,
-                producto.modelo,
-                producto.tipo_vehiculo AS tipo,
-                producto.chasis,
-                producto.motor,
-                producto.color,
-                producto.anio,
-                producto.combustible AS combustible
-            FROM ventas
-            LEFT JOIN entidad  ON ventas.cliente_id = entidad.id
-            LEFT JOIN producto ON ventas.id_producto = producto.id
-            WHERE ventas.id = $id_venta
-            FOR UPDATE
-        ");
-
-
-        if (!$datos_venta || $datos_venta->num_rows === 0) {
-            throw new Exception("La venta no existe");
-        }
-
-        $venta = $datos_venta->fetch_assoc();
-
-
-        //validamos datos del cliente
-        validar_campos_obligatorios($venta, [
-            'cliente_nombre' => 'Nombre del cliente',
-            'identidad_cliente' => 'Identidad',
-            'direccion_cliente' => 'Dirección',
-            'codigo_cliente' => 'Código cliente',
-            'telefono_cliente' => 'Teléfono',
-            'ciudad_venta' => 'Ciudad'
-        ], 'Falta informacion de cliente');
-
-        validar_campos_obligatorios($venta, [
-            'cod_vehiculo' => 'Código del vehículo',
-            'placa' => 'Placa',
-            'marca' => 'Marca',
-            'modelo' => 'Modelo',
-            'tipo' => 'Tipo de vehículo',
-            'chasis' => 'Chasis',
-            'motor' => 'Motor',
-            'color' => 'Color',
-            'anio' => 'Año',
-            'combustible' => 'Combustible',
-            'cilindrada' => 'Cilindrada'
-        ], 'Falta informacion del vehículo');
-
-        /* ===============================
-           2️⃣ DATOS DE LA TIENDA
-        =============================== */
-        $datos_tienda = sql_select("
-            SELECT 
-                representante_legal, 
-                representante_identidad, 
-                nombre, 
-                departamento,
-                abr_ciudad,
-                CASE 
-                    WHEN abr_ciudad = 'SPS' THEN 'San Pedro Sula'
-                    WHEN abr_ciudad = 'TGU' THEN 'Tegucigalpa'
-                    ELSE abr_ciudad
-                END AS ciudad_nombre
-            FROM tienda
-            WHERE id = {$venta['id_tienda']}
-            LIMIT 1
-        ");
-
-        if (!$datos_tienda || $datos_tienda->num_rows === 0) {
-            throw new Exception("Tienda no encontrada");
-        }
-
-        $tienda = $datos_tienda->fetch_assoc();
-
-        /* ===============================
-           3️⃣ ANULAR CONTRATOS ANTERIORES
-        =============================== */
-        sql_update("
-            UPDATE ventas_contratos
-            SET estado = 'ANULADO'
-            WHERE id_venta = $id_venta
-        ");
-
-        sql_update("
-            UPDATE ventas_contratos_detalle
-            SET estado = 'ANULADO',
-                accion = 'ANULADO'
-            WHERE id_venta = $id_venta
-        ");
-
-        /* ===============================
-           4️⃣ CORRELATIVO
-        =============================== */
-        $datos_corr = sql_select("
-            SELECT id, correlativo_actual
-            FROM venta_correlativo_contrato
-            FOR UPDATE
-        ");
-
-        if (!$datos_corr || $datos_corr->num_rows === 0) {
-            throw new Exception("No existe correlativo");
-        }
-
-        $corr = $datos_corr->fetch_assoc();
-        $nuevoCorrelativo = $corr['correlativo_actual'] + 1;
-
-        sql_update("
-            UPDATE venta_correlativo_contrato
-            SET correlativo_actual = $nuevoCorrelativo
-            WHERE id = {$corr['id']}
-        ");
-
-        /* ===============================
-           5️⃣ NÚMERO DE CONTRATO
-        =============================== */
-        $anio = date('Y');
-        //$anio = date('y'); //26
-        $correlativo5 = str_pad($nuevoCorrelativo, 5, '0', STR_PAD_LEFT);
-        $letrasUsuario =
-            strtoupper(substr($nombreUsuario, 0, 1)) .
-            strtoupper(substr($apellidoUsuario, 0, 1));
-
-        $numeroContrato = "{$tienda['abr_ciudad']}-{$anio}-{$correlativo5}-{$letrasUsuario}";
-
-        /* ===============================
-           6️⃣ INSERTAR CONTRATO
-        =============================== */
-        sql_insert("
-            INSERT INTO ventas_contratos
-            (id_venta,tipo_contrato, correlativo, numero_contrato, estado, creado_por)
-            VALUES
-            ($id_venta, $tipo_contrato, $nuevoCorrelativo, '$numeroContrato', 'ACTIVO', '$usuarioSistema')
-        ");
-
-        $resId = sql_select("SELECT LAST_INSERT_ID() AS id");
-        $idContrato = $resId->fetch_assoc()['id'];
-
-        /* ===============================
-           7️⃣ JSON CONTRACTUAL
-        =============================== */
-        date_default_timezone_set('America/Tegucigalpa');
-
-        $meses = [
-            1 => 'enero',
-            2 => 'febrero',
-            3 => 'marzo',
-            4 => 'abril',
-            5 => 'mayo',
-            6 => 'junio',
-            7 => 'julio',
-            8 => 'agosto',
-            9 => 'septiembre',
-            10 => 'octubre',
-            11 => 'noviembre',
-            12 => 'diciembre'
-        ];
-
-        $precioVenta = (float) $venta['precio_venta'];
-        $primaVenta = (float) $venta['prima_venta'];
-
-
-        try {
-            $contratoJson = json_encode([
-                // tu array completo
-            ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-
-            echo "OK";
-        } catch (JsonException $e) {
-            echo $e->getMessage();
-        }
-
-
-        try {
-            $contratoJson = json_encode([
-                'representante' => [
-                    'nombre' => $tienda['representante_legal'],
-                    'identidad' => $tienda['representante_identidad'],
-                    'ciudad' => $tienda['ciudad_nombre'],
-                    'departamento' => $tienda['departamento']
-                ],
-                'cliente' => [
-                    'nombre' => $venta['cliente_nombre'],
-                    'identidad' => $venta['identidad_cliente'],
-                    'codigo' => $venta['codigo_cliente'],
-                    'direccion' => $venta['direccion_cliente'],
-                    'telefono' => $venta['telefono_cliente'],
-                    'nacionalidad' => $venta['nacionalidad_venta'],
-                    //'ciudad' => $venta['ciudad_venta'],
-                    //'departamento' => $venta['departamento_venta'],
-                    'tipo_documento_ident_venta' => $venta['tipo_documento_ident_venta'],
-                    'ciudad' => $venta['ciudad_venta']
-
-                ],
-                'precios' => [
-                    'precio_venta' => $precioVenta,
-                    'precio_venta_letras' => numeroALetras($precioVenta),
-                    'prima_venta' => $primaVenta,
-                    'prima_venta_letras' => numeroALetras($primaVenta)
-                ],
-                'vehiculo' => [
-                    'codigo' => $venta['cod_vehiculo'],
-                    'placa' => $venta['placa'],
-                    'marca' => $venta['marca'],
-                    'modelo' => $venta['modelo'],
-                    'tipo' => $venta['tipo'],
-                    'chasis' => $venta['chasis'],
-                    'motor' => $venta['motor'],
-                    //'color' => $venta['color'],
-                    'color' => preg_replace('/\s+/', ' ', trim($venta['color'])),
-
-                    'anio' => $venta['anio'],
-                    'cilindraje' => $venta['cilindrada'],
-                    'combustible' => $venta['combustible']
-                ],
-                'fecha' => [
-                    'dia' => date('j'),
-                    'mes' => (int) date('n'),
-                    'anio' => date('Y')
-                ],
-                'datos_juridicos' => [
-                    'representante_legal' => $venta['representante_legal_persona_juridica'] ?? '',
-                    'representante_legal_identidad' => $venta['representante_legal_identidad'] ?? '',
-                    'representante_legal_profesion' => $venta['representante_legal_profesion'] ?? '',
-                    'representante_legal_direccion' => $venta['representante_legal_direccion'] ?? ''
-                ],
-                'meta' => [
-                    'id_contrato' => $idContrato,
-                    'id_venta' => $id_venta,
-                    'numero_contrato' => $numeroContrato,
-                    'correlativo' => $nuevoCorrelativo,
-                    'usuario' => $usuarioSistema,
-                    'creado_en' => date('Y-m-d H:i:s')
-                ]
-            ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-
-        } catch (JsonException $e) {
-            $error = "ERROR: " . $e->getMessage();
-            $temp = 1;
-        }
-
-        /*         sql_insert("
-                    INSERT INTO ventas_contratos_detalle
-                    (id_contrato, tipo_contrato, id_venta, accion, usuario, estado, datos_json)
-                    VALUES
-                    ($idContrato, $tipo_contrato, $id_venta, 'CREACION', '$usuarioSistema', 'ACTIVO', '$contratoJson')
-                "); */
-
-        //$contratoJsonSafe = addslashes($contratoJson);
-        //$usuarioSistemaSafe = addslashes($usuarioSistema);
-
-        $contratoJsonSafe = str_replace("'", "''", $contratoJson);
-        $usuarioSistemaSafe = str_replace("'", "''", $usuarioSistema);
-
-        sql_insert("
-                INSERT INTO ventas_contratos_detalle
-                (id_contrato, tipo_contrato, id_venta, accion, usuario, estado, datos_json)
-                VALUES
-                ($idContrato, $tipo_contrato, $id_venta, 'CREACION', '$usuarioSistemaSafe', 'ACTIVO', '$contratoJsonSafe')
-            ");
-
-        sql_update("COMMIT");
-
-        return $sologuardar
-            ? true
-            : [
-                'ok' => true,
-                'id_contrato' => $idContrato,
-                'numero_contrato' => $numeroContrato
-            ];
-
-    } catch (Exception $e) {
-
-        sql_update("ROLLBACK");
-
-        return $sologuardar
-            ? false
-            : [
-                'ok' => false,
-                'error' => $e->getMessage()
-            ];
-    }
-}
-
-function anularContratoVenta_old(
-    int $id_venta,
-    string $usuarioSistema
-) {
-    try {
-
-        sql_update("START TRANSACTION");
-
-        // Validar contrato
-        $resContrato = sql_select("
-            SELECT id_contrato, id_venta, estado
-            FROM ventas_contratos
-            WHERE estado = 'ACTIVO'
-            and id_venta = $id_venta
-            FOR UPDATE
-        ");
-
-        if (!$resContrato || $resContrato->num_rows === 0) {
-            throw new Exception("no existe contrato para anular");
-        }
-
-        $contrato = $resContrato->fetch_assoc();
-
-        /*         if ($contrato['estado'] !== 'ACTIVO') {
-                    throw new Exception("Solo se pueden anular contratos activos");
-                } */
-
-        // Anular contrato principal
-        sql_update("
-            UPDATE ventas_contratos
-            SET estado = 'ANULADO', 
-                anulado_por = '$usuarioSistema',
-                fecha_anulacion = NOW()
-            WHERE id_contrato = {$contrato['id_contrato']}
-        ");
-
-        // Anular detalle del contrato
-        sql_update("
-            UPDATE ventas_contratos_detalle
-            SET estado = 'ANULADO',
-                accion = 'ANULACION',
-                anulado_por = '$usuarioSistema',
-                fecha_anulacion = NOW()
-            WHERE id_contrato = {$contrato['id_contrato']}
-              AND estado = 'ACTIVO'
-        ");
-
-        sql_update("COMMIT");
-
-        return [
-            'ok' => true,
-            'message' => 'Contrato anulado correctamente'
-        ];
-
-    } catch (Exception $e) {
-
-        sql_update("ROLLBACK");
-
-        return [
-            'ok' => false,
-            'error' => $e->getMessage()
-        ];
-    }
-}
-
-function convertirDocxAPdf_old(string $docxPath): string
-{
-    try {
-
-        appLog('--- convertirDocxAPdf INICIO ---');
-        appLog('DOCX: ' . $docxPath);
-
-        if (!file_exists($docxPath)) {
-            appLog('ERROR: DOCX no existe');
-            throw new RuntimeException('Archivo DOCX no encontrado');
-        }
-
-        $tmpDir = sys_get_temp_dir();
-        appLog('TMP DIR: ' . $tmpDir);
-
-        $soffice = getSofficeCommandProd();//descomentar para produccion
-
-        //$soffice = getSofficeCommandDev();//comentar para produccion
-
-        appLog('SOFFICE: ' . $soffice);
-
-        // Construir comando para convertir DOCX a PDF y agrego nueva logica de entorno al comando para evitar problemas de permisos en /tmp
-        $cmd = $soffice . ' --headless --convert-to pdf --outdir ' .
-            escapeshellarg($tmpDir) . ' ' .
-            escapeshellarg($docxPath) . ' 2>&1';
-
-        appLog('CMD: ' . $cmd);
-
-        exec($cmd, $output, $code);
-
-        appLog('RETURN CODE: ' . $code);
-        appLog('OUTPUT: ' . implode(' | ', $output));
-
-        if ($code !== 0) {
-            throw new RuntimeException('LibreOffice falló al convertir');
-        }
-
-        $files = glob($tmpDir . '/*.pdf');
-        $pdfPath = end($files);
-
-        appLog('PDF DETECTADO: ' . $pdfPath);
-
-        if (!$pdfPath || !file_exists($pdfPath)) {
-            throw new RuntimeException('No se encontró el PDF generado');
-        }
-
-
-        appLog('PDF ESPERADO: ' . $pdfPath);
-
-        if (!file_exists($pdfPath)) {
-            throw new RuntimeException('El PDF no fue generado');
-        }
-
-        appLog('PDF GENERADO OK');
-        appLog('--- convertirDocxAPdf FIN ---');
-
-        return $pdfPath;
-
-    } catch (Throwable $e) {
-        appLog('EXCEPTION convertirDocxAPdf: ' . $e->getMessage());
-        throw $e; // mantiene el 500 pero ahora con log claro
-    }
-}
-
-function descargarVentaPDF_old($id_venta, $juridico, $soloValidar = false)
-{
-    try {
-        appLog('===== descargarVentaPDF INICIO =====');
-
-        if (empty($id_venta)) {
-            throw new RuntimeException('ID de venta inválido');
-        }
-
-        /* =========================
-           1️⃣ CONTRATO ACTIVO
-        ========================== */
-        $resContrato = sql_select("
-            SELECT datos_json
-            FROM ventas_contratos_detalle
-            WHERE id_venta = $id_venta
-              AND estado = 'ACTIVO'
-            ORDER BY id DESC
-            LIMIT 1
-        ");
-
-        if (!$resContrato || $resContrato->num_rows === 0) {
-            throw new RuntimeException('Contrato activo no encontrado');
-        }
-
-        $data = json_decode(
-            $resContrato->fetch_assoc()['datos_json'],
-            true
-        );
-
-        if (!$data) {
-            throw new RuntimeException('JSON del contrato inválido');
-        }
-
-        // 🔹 Modo AJAX (solo validar)
-        if ($soloValidar === true) {
-            return [
-                'ok' => true,
-                'numero_contrato' => $data['meta']['numero_contrato']
-            ];
-        }
-
-        /* =========================
-           2️⃣ TEMPLATE DOCX
-        ========================== */
-        //$templatePath = __DIR__ . '/../plantillas/venta_contrato_vehiculo.docx';
-
-        if ($juridico) {
-            $templatePath = __DIR__ . '/../plantillas/venta_contrato_vehiculo_PJ_v2.docx';
-        } else {
-            $templatePath = __DIR__ . '/../plantillas/venta_contrato_vehiculo_PN_v2.docx';
-        }
-
-
-        if (!file_exists($templatePath)) {
-            throw new RuntimeException('Template DOCX no encontrado');
-        }
-
-        $template = new TemplateProcessor($templatePath);
-
-        /* =========================
-           3️⃣ REEMPLAZOS (DESDE JSON)
-        ========================== */
-
-        //correlativo
-        $template->setValue('CORRELATIVO', $data['meta']['numero_contrato']);
-
-
-        // Representante
-        $template->setValue('REPRESENTANTE_LEGAL', $data['representante']['nombre']);
-        $template->setValue('R_IDENTIDAD', $data['representante']['identidad']);
-
-        //$template->setValue('CIUDAD', $data['representante']['ciudad']);
-
-        //$template->setValue('DEPARTAMENTO', $data['representante']['departamento']);
-
-
-
-        //datos globales
-        $template->setValue('PROFESION_COMPRADOR', $data['datos_juridicos']['representante_legal_profesion']);
-        $template->setValue('NACIONALIDAD', $data['cliente']['nacionalidad']);
-
-        //$template->setValue('CIUDAD', $data['cliente']['ciudad']);
-
-
-        $template->setValue('CIUDAD_C', $data['cliente']['ciudad']);
-
-
-        //$template->setValue('DEPARTAMENTO', $data['cliente']['departamento']);
-
-        $template->setValue('CIUDAD', $data['representante']['ciudad']);
-        $template->setValue('DEPARTAMENTO', $data['representante']['departamento']);
-
-
-
-        if ($juridico) {
-            if ($data['cliente']['tipo_documento_ident_venta'] == 'dni') {
-                $desc = 'con documento nacional de identificacion numero ' . $data['datos_juridicos']['representante_legal_identidad'];
-                $template->setValue('DESC_DOCUMENTO', $desc);
-            } else if ($data['cliente']['tipo_documento_ident_venta'] == 'pasaporte') {
-                $desc = 'con pasaporte numero ' . $data['datos_juridicos']['representante_legal_identidad'];
-                $template->setValue('DESC_DOCUMENTO', $desc);
-            } else if ($data['cliente']['tipo_documento_ident_venta'] == 'carnet_residente') {
-                $desc = 'con carnet de residente numero ' . $data['datos_juridicos']['representante_legal_identidad'];
-                $template->setValue('DESC_DOCUMENTO', $desc);
-            }
-
-        } else {
-            if ($data['cliente']['tipo_documento_ident_venta'] == 'dni') {
-                $desc = 'con documento nacional de identificacion numero ' . $data['cliente']['identidad'];
-                $template->setValue('DESC_DOCUMENTO', $desc);
-            } else if ($data['cliente']['tipo_documento_ident_venta'] == 'pasaporte') {
-                $desc = 'con pasaporte numero ' . $data['cliente']['identidad'];
-                $template->setValue('DESC_DOCUMENTO', $desc);
-            } else if ($data['cliente']['tipo_documento_ident_venta'] == 'carnet_residente') {
-                $desc = 'con carnet de residente numero ' . $data['cliente']['identidad'];
-                $template->setValue('DESC_DOCUMENTO', $desc);
-            }
-
-        }
-
-        //datos juridicos
-        $template->setValue('R_LEGAL_J', $data['datos_juridicos']['representante_legal']);
-        $template->setValue('R_LEGAL_PROFESION_J', $data['datos_juridicos']['representante_legal_profesion']);
-        $template->setValue('R_LEGAL_DENTIDAD_J', $data['datos_juridicos']['representante_legal_identidad']);
-        $template->setValue('R_LEGAL_DIR', $data['datos_juridicos']['representante_legal_direccion']);
-        //datos cliente juridico
-        $template->setValue('NOMBRE_EMPRESA_J', $data['cliente']['nombre']);
-        $template->setValue('EMPRESA_RTN_J', $data['cliente']['identidad']);
-        $template->setValue('COD_CLIENTE_EMPRESA_J', $data['cliente']['codigo']);
-        $template->setValue('EMPRESA_TELEFONO', $data['cliente']['telefono']);
-
-
-        // Cliente
-        $template->setValue('CLIENTE', $data['cliente']['nombre']);
-        $template->setValue('IDENTIDAD_CLIENTE', $data['cliente']['identidad']);
-        $template->setValue('CODIGO_CLIENTE', $data['cliente']['codigo']);
-        $template->setValue('DIRECCION_CLIENTE', $data['cliente']['direccion']);
-        $template->setValue('TELEFONO_CLIENTE', $data['cliente']['telefono']);
-
-
-
-
-        // Precios
-        $template->setValue(
-            'PRECIO_VENTA',
-            number_format($data['precios']['precio_venta'], 2, '.', ',')
-        );
-        $template->setValue(
-            'PRECIO_VENTA_LETRAS',
-            $data['precios']['precio_venta_letras']
-        );
-
-        $template->setValue(
-            'PRIMA_VENTA',
-            number_format($data['precios']['prima_venta'], 2, '.', ',')
-        );
-        $template->setValue(
-            'PRIMA_VENTA_LETRAS',
-            $data['precios']['prima_venta_letras']
-        );
-
-        // Vehículo
-        $template->setValue('CODIGO_VEHICULO', $data['vehiculo']['codigo']);
-        $template->setValue('PLACA', $data['vehiculo']['placa']);
-        $template->setValue('MARCA', $data['vehiculo']['marca']);
-        $template->setValue('MODELO', $data['vehiculo']['modelo']);
-        $template->setValue('TIPO', $data['vehiculo']['tipo']);
-        $template->setValue('CHASIS', $data['vehiculo']['chasis']);
-        $template->setValue('MOTOR', $data['vehiculo']['motor']);
-        $template->setValue('COLOR', $data['vehiculo']['color']);
-        $template->setValue('ANIO', $data['vehiculo']['anio']);
-        $template->setValue('CILINDRAJE', $data['vehiculo']['cilindraje']);
-        $template->setValue('COMBUSTIBLE', $data['vehiculo']['combustible']);
-
-        // Fecha contractual (congelada)
-        $template->setValue('DIAS', $data['fecha']['dia']);
-        $template->setValue('MES', $data['fecha']['mes']);
-        $template->setValue('ANIO_ACTUAL', $data['fecha']['anio']);
-
-        $template->setValue('DIAS_LETRAS', FechanumeroALetras((int) $data['fecha']['dia']));
-        $template->setValue('MES_LETRAS', mesEnLetras((int) $data['fecha']['mes']));
-        $template->setValue('ANIO_LETRAS', FechanumeroALetras((int) $data['fecha']['anio']));
-
-        appLog('Template procesado desde JSON');
-
-        /* =========================
-           4️⃣ GENERAR DOCX
-        ========================== */
-        $tmpDir = sys_get_temp_dir();
-
-        $tmpDocx = $tmpDir . '/contrato_' . $id_venta . '_' . time() . '.docx';
-
-        $template->saveAs($tmpDocx);
-
-        if (!file_exists($tmpDocx)) {
-            throw new RuntimeException('No se pudo generar el DOCX');
-        }
-
-        /* =========================
-           5️⃣ CONVERTIR A PDF
-        ========================== */
-        $pdfPath = convertirDocxAPdf($tmpDocx);
-
-        if (!file_exists($pdfPath)) {
-            throw new RuntimeException('No se pudo generar el PDF');
-        }
-
-        /* =========================
-           6️⃣ DESCARGA
-        ========================== */
-        if (ob_get_length()) {
-            ob_end_clean();
-        }
-
-        header('Content-Type: application/pdf');
-        header(
-            'Content-Disposition: attachment; filename="Contrato_' .
-            $data['meta']['numero_contrato'] . '.pdf"'
-        );
-        header('Content-Length: ' . filesize($pdfPath));
-        header('Cache-Control: no-store, no-cache, must-revalidate');
-        header('Pragma: no-cache');
-
-        readfile($pdfPath);
-
-        unlink($tmpDocx);
-        unlink($pdfPath);
-
-        exit;
-
-    } catch (Throwable $e) {
-
-        appLog('ERROR descargarVentaPDF: ' . $e->getMessage());
-
-        return [
-            'ok' => false,
-            'error' => $e->getMessage()
-        ];
-    }
-}
-
-function descargarVentaPDFReimpresion_old($id_contrato, $reimpresion, $juridico, $soloValidar = false)
-{
-    try {
-        appLog('===== descargarVentaPDF INICIO =====');
-
-        if (empty($id_contrato)) {
-            throw new RuntimeException('ID de venta inválido');
-        }
-
-        /* =========================
-           1️⃣ CONTRATO ACTIVO
-        ========================== */
-        $resContrato = sql_select("
-            SELECT datos_json
-            FROM ventas_contratos_detalle
-            WHERE id = $id_contrato
-            ORDER BY id DESC
-            LIMIT 1
-        ");
-
-        if (!$resContrato || $resContrato->num_rows === 0) {
-            throw new RuntimeException('Contrato activo no encontrado');
-        }
-
-        $data = json_decode(
-            $resContrato->fetch_assoc()['datos_json'],
-            true
-        );
-
-        if (!$data) {
-            throw new RuntimeException('JSON del contrato inválido');
-        }
-
-        // 🔹 Modo AJAX (solo validar)
-        if ($soloValidar === true) {
-            return [
-                'ok' => true,
-                'numero_contrato' => $data['meta']['numero_contrato']
-            ];
-        }
-
-        /* =========================
-           2️⃣ TEMPLATE DOCX
-        ========================== */
-        //$templatePath = __DIR__ . '/../plantillas/venta_contrato_vehiculo.docx';
-
-        if ($reimpresion == 1) {
-            if ($juridico) {
-                $templatePath = __DIR__ . '/../plantillas/venta_contrato_vehiculo_PJ_NULO_v2.docx';
-            } else {
-                $templatePath = __DIR__ . '/../plantillas/venta_contrato_vehiculo_PN_NULO_v2.docx';
-            }
-        } else {
-            if ($juridico) {
-                $templatePath = __DIR__ . '/../plantillas/venta_contrato_vehiculo_PJ_v2.docx';
-            } else {
-                $templatePath = __DIR__ . '/../plantillas/venta_contrato_vehiculo_PN_v2.docx';
-            }
-        }
-
-
-
-
-        if (!file_exists($templatePath)) {
-            throw new RuntimeException('Template DOCX no encontrado');
-        }
-
-        $template = new TemplateProcessor($templatePath);
-
-        /* =========================
-           3️⃣ REEMPLAZOS (DESDE JSON)
-        ========================== */
-
-        //correlativo
-        $template->setValue('CORRELATIVO', $data['meta']['numero_contrato']);
-
-
-        // Representante
-        $template->setValue('REPRESENTANTE_LEGAL', $data['representante']['nombre']);
-        $template->setValue('R_IDENTIDAD', $data['representante']['identidad']);
-
-        //$template->setValue('CIUDAD', $data['representante']['ciudad']);
-
-        //$template->setValue('DEPARTAMENTO', $data['representante']['departamento']);
-
-
-
-        //datos globales
-        $template->setValue('PROFESION_COMPRADOR', $data['datos_juridicos']['representante_legal_profesion']);
-        $template->setValue('NACIONALIDAD', $data['cliente']['nacionalidad']);
-
-        //$template->setValue('CIUDAD', $data['cliente']['ciudad']);
-
-
-        $template->setValue('CIUDAD_C', $data['cliente']['ciudad']);
-
-
-        //$template->setValue('DEPARTAMENTO', $data['cliente']['departamento']);
-
-        $template->setValue('CIUDAD', $data['representante']['ciudad']);
-        $template->setValue('DEPARTAMENTO', $data['representante']['departamento']);
-
-
-
-        if ($juridico) {
-            if ($data['cliente']['tipo_documento_ident_venta'] == 'dni') {
-                $desc = 'con documento nacional de identificacion numero ' . $data['datos_juridicos']['representante_legal_identidad'];
-                $template->setValue('DESC_DOCUMENTO', $desc);
-            } else if ($data['cliente']['tipo_documento_ident_venta'] == 'pasaporte') {
-                $desc = 'con pasaporte numero ' . $data['datos_juridicos']['representante_legal_identidad'];
-                $template->setValue('DESC_DOCUMENTO', $desc);
-            } else if ($data['cliente']['tipo_documento_ident_venta'] == 'carnet_residente') {
-                $desc = 'con carnet de residente numero ' . $data['datos_juridicos']['representante_legal_identidad'];
-                $template->setValue('DESC_DOCUMENTO', $desc);
-            }
-
-        } else {
-            if ($data['cliente']['tipo_documento_ident_venta'] == 'dni') {
-                $desc = 'con documento nacional de identificacion numero ' . $data['cliente']['identidad'];
-                $template->setValue('DESC_DOCUMENTO', $desc);
-            } else if ($data['cliente']['tipo_documento_ident_venta'] == 'pasaporte') {
-                $desc = 'con pasaporte numero ' . $data['cliente']['identidad'];
-                $template->setValue('DESC_DOCUMENTO', $desc);
-            } else if ($data['cliente']['tipo_documento_ident_venta'] == 'carnet_residente') {
-                $desc = 'con carnet de residente numero ' . $data['cliente']['identidad'];
-                $template->setValue('DESC_DOCUMENTO', $desc);
-            }
-
-        }
-
-        //datos juridicos
-        $template->setValue('R_LEGAL_J', $data['datos_juridicos']['representante_legal']);
-        $template->setValue('R_LEGAL_PROFESION_J', $data['datos_juridicos']['representante_legal_profesion']);
-        $template->setValue('R_LEGAL_DENTIDAD_J', $data['datos_juridicos']['representante_legal_identidad']);
-        $template->setValue('R_LEGAL_DIR', $data['datos_juridicos']['representante_legal_direccion']);
-        //datos cliente juridico
-        $template->setValue('NOMBRE_EMPRESA_J', $data['cliente']['nombre']);
-        $template->setValue('EMPRESA_RTN_J', $data['cliente']['identidad']);
-        $template->setValue('COD_CLIENTE_EMPRESA_J', $data['cliente']['codigo']);
-        $template->setValue('EMPRESA_TELEFONO', $data['cliente']['telefono']);
-
-
-        // Cliente
-        $template->setValue('CLIENTE', $data['cliente']['nombre']);
-        $template->setValue('IDENTIDAD_CLIENTE', $data['cliente']['identidad']);
-        $template->setValue('CODIGO_CLIENTE', $data['cliente']['codigo']);
-        $template->setValue('DIRECCION_CLIENTE', $data['cliente']['direccion']);
-        $template->setValue('TELEFONO_CLIENTE', $data['cliente']['telefono']);
-
-
-
-
-        // Precios
-        $template->setValue(
-            'PRECIO_VENTA',
-            number_format($data['precios']['precio_venta'], 2, '.', ',')
-        );
-        $template->setValue(
-            'PRECIO_VENTA_LETRAS',
-            $data['precios']['precio_venta_letras']
-        );
-
-        $template->setValue(
-            'PRIMA_VENTA',
-            number_format($data['precios']['prima_venta'], 2, '.', ',')
-        );
-        $template->setValue(
-            'PRIMA_VENTA_LETRAS',
-            $data['precios']['prima_venta_letras']
-        );
-
-        // Vehículo
-        $template->setValue('CODIGO_VEHICULO', $data['vehiculo']['codigo']);
-        $template->setValue('PLACA', $data['vehiculo']['placa']);
-        $template->setValue('MARCA', $data['vehiculo']['marca']);
-        $template->setValue('MODELO', $data['vehiculo']['modelo']);
-        $template->setValue('TIPO', $data['vehiculo']['tipo']);
-        $template->setValue('CHASIS', $data['vehiculo']['chasis']);
-        $template->setValue('MOTOR', $data['vehiculo']['motor']);
-        $template->setValue('COLOR', $data['vehiculo']['color']);
-        $template->setValue('ANIO', $data['vehiculo']['anio']);
-        $template->setValue('CILINDRAJE', $data['vehiculo']['cilindraje']);
-        $template->setValue('COMBUSTIBLE', $data['vehiculo']['combustible']);
-
-        // Fecha contractual (congelada)
-        $template->setValue('DIAS', $data['fecha']['dia']);
-        $template->setValue('MES', $data['fecha']['mes']);
-        $template->setValue('ANIO_ACTUAL', $data['fecha']['anio']);
-
-        $template->setValue('DIAS_LETRAS', FechanumeroALetras((int) $data['fecha']['dia']));
-        $template->setValue('MES_LETRAS', mesEnLetras((int) $data['fecha']['mes']));
-        $template->setValue('ANIO_LETRAS', FechanumeroALetras((int) $data['fecha']['anio']));
-
-        appLog('Template procesado desde JSON');
-
-        /* =========================
-           4️⃣ GENERAR DOCX
-        ========================== */
-        $tmpDir = sys_get_temp_dir();
-        $tmpDocx = $tmpDir . '/contrato_' . $id_contrato . '_' . time() . '.docx';
-
-        $template->saveAs($tmpDocx);
-
-        if (!file_exists($tmpDocx)) {
-            throw new RuntimeException('No se pudo generar el DOCX');
-        }
-
-        /* =========================
-           5️⃣ CONVERTIR A PDF
-        ========================== */
-        $pdfPath = convertirDocxAPdf($tmpDocx);
-
-        if (!file_exists($pdfPath)) {
-            throw new RuntimeException('No se pudo generar el PDF');
-        }
-
-        /* =========================
-           6️⃣ DESCARGA
-        ========================== */
-        if (ob_get_length()) {
-            ob_end_clean();
-        }
-
-        header('Content-Type: application/pdf');
-        header(
-            'Content-Disposition: attachment; filename="Contrato_' .
-            $data['meta']['numero_contrato'] . '.pdf"'
-        );
-        header('Content-Length: ' . filesize($pdfPath));
-        header('Cache-Control: no-store, no-cache, must-revalidate');
-        header('Pragma: no-cache');
-
-        readfile($pdfPath);
-
-        unlink($tmpDocx);
-        unlink($pdfPath);
-
-        exit;
-
-    } catch (Throwable $e) {
-
-        appLog('ERROR descargarVentaPDF: ' . $e->getMessage());
-
-        return [
-            'ok' => false,
-            'error' => $e->getMessage()
-        ];
-    }
-}
-
-function validar_campos_obligatorios($data, $campos, $titulo = 'Faltan campos obligatorios')
-{
-    $faltantes = [];
-
-    foreach ($campos as $campo => $nombre) {
-        if (!isset($data[$campo]) || trim($data[$campo]) === '') {
-            $faltantes[] = "• " . $nombre;
-        }
-    }
-
-    if (!empty($faltantes)) {
-        $mensaje = $titulo . ":\n" . implode("\n", $faltantes);
-        throw new Exception($mensaje);
-    }
-}
 
 
 if (isset($_REQUEST['r'])) {
@@ -1379,6 +369,53 @@ if ($accion == "dfoto") {
 // La lectura con IA y el guardado del comprobante de pago (banco/fecha/referencia/monto)
 // se manejan en ventas_comprobantes_pago.php (programa aparte, igual que ventas_fotos_web.php).
 
+//Esta filtro sirve para actualizar el estado de una venta, resetear campos o realizar acciones relacionadas con el cambio de estado.
+if ($accion == "uesatado") {
+    $stud_arr[0]["pcode"] = 0;
+    $stud_arr[0]["pmsg"] = "ERROR";
+
+    try {
+        if (isset($_REQUEST['id'])) {
+            $cid = intval($_REQUEST["id"]);
+        }
+
+        if ((int) $grupo === 18) {
+            $stud_arr[0]["pmsg"] = "Usted no tiene permisos para actualizar el estado de esta venta.";
+            salida_json($stud_arr);
+            exit;
+        }
+        //Resetear campos de la venta antes de actualizar el estado
+        // Esto asegura que los valores anteriores no interfieran con la nueva información que se guardará posteriormente.
+        $sql = "update ventas set precio_venta=0, id_vendedor = 0, id_televentas=0, observaciones=null, prima_venta=0,
+                representante_legal_profesion=null, representante_legal_direccion=null, venta_cont_cred=null, cliente_id=null, tipo_documento_ident_venta=null, 
+                nacionalidad_venta = null, id_estado = 5, VERSION = VERSION + 1,  valor_descuento = 0
+                where id=$cid";
+        $r1 = sql_update($sql);
+
+        //Registrar historial de la actualización de estado
+        registrar_historial($cid, 'Pasa de negociacion a disponible', 'Cambio de estado', 'Actualización de estado: (en negociacion) a (disponible para la venta).');
+
+        //Desactivar los comprobantes de pago asociados a la venta
+        $r2 = sql_update("UPDATE ventas_comprobantes_pago SET activo=0 WHERE id_venta=$cid");
+        registrar_historial($cid, 'Anular comprobantes, por cambio de estado', 'Anular comprobantes', 'Anular comprobantes de pago asociados a la venta.');
+
+        //Desactivar los contratos activos asociados a la venta
+        $r3 = sql_update("UPDATE ventas_contratos_detalle SET estado='ANULADO' WHERE id_venta=$cid");
+        registrar_historial($cid, 'Anular contratos, por cambio de estado', 'Anular contratos', 'Anular contratos activos asociados a la venta.');
+
+        $stud_arr[0]["pcode"] = 1;
+        $stud_arr[0]["pmsg"] = "Estado de venta actualizado correctamente.";
+        salida_json($stud_arr);
+        exit;
+
+    } catch (Exception $e) {
+        $stud_arr[0]["pcode"] = 0;
+        $stud_arr[0]["pmsg"] = "ERROR: " . $e->getMessage();
+        salida_json($stud_arr);
+        exit;
+    }
+}
+
 // Accion de guardar datos
 if ($accion == "g") {
     //sleep(3);
@@ -1597,7 +634,7 @@ if ($accion == "g") {
         // Ahora "foto" quedo de solo lectura (los comprobantes nuevos se registran en la tabla
         // ventas_comprobantes_pago, ver ventas_comprobantes_pago.php), asi que se valida que la
         // venta ya tenga al menos un comprobante de pago activo registrado en esa tabla.
-        $total_comprobantes = get_dato_sql("ventas_comprobantes_pago", "COUNT(*)", " where id_venta=" . $cid . " and activo=1");
+        $total_comprobantes = get_dato_sql("ventas_comprobantes_pago", "COUNT(*)", " where id_venta=" . $cid . " and activo in (1,2)");
         if (intval($total_comprobantes) <= 0) {
             $verror .= "Debe registrar al menos un comprobante de pago antes de continuar.<br>";
         }
@@ -2139,6 +1176,8 @@ if ($accion == "g") {
             $sql = "update ventas set " . $sqlcampos . " where id=" . $cid . " limit 1";
             $result = sql_update($sql);
 
+            actualizarEstadoComprobante(intval($cid));
+
             // envia notificación a la plataforma de Leadit si el estado cambia a 20
             if ($estado_nuevo == 20) {
                 $resPhone = sql_select("
@@ -2632,10 +1671,13 @@ if ($accion == "g") {
                                         }
                                     }
                                 }
-
+                                $id_estado_anterior = intval(get_dato_sql("ventas", "id_estado", " where id=" . $id));
+                                $grupo = $_SESSION["grupo_id"];
                                 echo campo("pantalla", ("Pantalla"), 'hidden', 'Ventas', ' ', '');
+                                echo campo("id_estado_anterior", ("EstadoAnterior"), 'hidden', $id_estado_anterior, ' ', '');
+                                echo campo("grupo", ("Grupo"), 'hidden', $grupo, ' ', '');
                                 echo campo("id", ("Codigo"), 'hidden', $id, ' ', '');
-
+                                echo campo("version", ("Version"), 'hidden', $row['VERSION'], ' ', '');
                                 ?>
 
 
@@ -3038,18 +2080,98 @@ if ($accion == "g") {
 
             // Calcula precio de venta: resta descuento y suma extras
             function calcularPrecioConDescuento() {
-                var precioOriginal = parseFloat($('#precio_minimo').data('precio-original')) || 0;
+                //debugger;
+                //var precioOriginal = parseFloat($('#precio_minimo').data('precio-original')) || 0;
+                var precioOriginal = parseFloat($('#precio_minimo').val()) || 0;
+                var precionMaximoAnterior = parseFloat($('#precio_maximo').val()) || 0;
                 var descuento = parseFloat($('#valor_descuento').val()) || 0;
-                var extras = parseFloat($('#valor_extras').val()) || 0;
-                var precioFinal = precioOriginal - descuento + extras;
-                $('#precio_minimo').val(precioFinal);
+
+                var precioMinimoFinal = precioOriginal - descuento;
+
+                var precioMaximoFinal = precionMaximoAnterior - descuento;
+
+                $('#precio_minimo').val(precioMinimoFinal);
+                $('#precio_maximo').val(precioMaximoFinal);
             }
 
-            $('#valor_descuento, #valor_extras').on('input change', calcularPrecioConDescuento);
+            function calcularPrecioConExtras() {
+                //debugger;
+                //var precioOriginal = parseFloat($('#precio_minimo').data('precio-original')) || 0;
+                var precioOriginal = parseFloat($('#precio_minimo').val()) || 0;
+                var precionMaximoAnterior = parseFloat($('#precio_maximo').val()) || 0;
 
-            $('#btnguardar').on('click', function (e) {
+                var extras = parseFloat($('#valor_extras').val()) || 0;
+
+                var precioMinimoFinal = precioOriginal + extras;
+
+                var precioMaximoFinal = precionMaximoAnterior + extras;
+
+                $('#precio_minimo').val(precioMinimoFinal);
+                $('#precio_maximo').val(precioMaximoFinal);
+            }
+
+            $('#valor_descuento').on('change', calcularPrecioConDescuento);
+            $('#valor_extras').on('change', calcularPrecioConExtras);
+
+            async function mostrarAlertaEstado() {
+                const respuesta = await fetch('ventas_api.php?cmd=buscar&tbl=ventas&fld=id_estado&cid=' + $('#id').val());
+                const data = await respuesta.json();
+
+                const version_db = data && data.pdata ? parseInt(data.pdata.version) : 0;
+                const version_anterior = Number($("#version").val());
+
+                //console.log('version anterior:', version_anterior, 'version db:', version_db);
+
+                if (version_anterior !== version_db) {
+
+                    return true;
+                }
+                return false;
+            }
+
+
+            $('#btnguardar').on('click', async function (e) {
                 //debugger;
                 e.preventDefault();
+                const id_estado = Number($('#id_estado').val());
+                const id_estado_anterior = Number($('#id_estado_anterior').val());
+                const grupo = Number($('#grupo').val());
+
+                const est = await mostrarAlertaEstado();
+
+                //Validar que el estado actual, estado anterior y grupo cumplan con la condición específica antes de guardar
+                // En este caso, si el estado actual es 5, el estado anterior es 11 y el grupo es disinto de 18, se muestra un popup de confirmación especial.
+                if (est) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: '📢 Cambio de estado detectado!',
+                        html: '🫥 La venta ha cambiado de estado. Actualice la página y vuelva a intentar.',
+                    });
+                    return;
+                }
+
+                if (id_estado === 5 && id_estado_anterior === 11 && grupo !== 18) {
+                    popupconfirmar(
+                        'Confirmación',
+                        '¿Esta seguro de cambiar el estado (en negociacion a diponible para la venta) y guardar?',
+                        async function () {
+
+                            const resultado = await procesarAsync(
+                                'ventas_mant_contrato.php?a=uesatado',
+                                'forma_ventas',
+                                ''
+                            );
+
+                            if (!resultado.ok) {
+                                mytoast('error', resultado.msg, 3000);
+                            } else {
+                                mytoast('success', resultado.msg, 3000);
+                                //$('#ModalWindow2').modal('hide');
+                            }
+                        }
+                    );
+                    return
+                }
 
                 popupconfirmar(
                     'Confirmación',
@@ -3573,6 +2695,72 @@ if ($accion == "g") {
                 });
         }
 
+        function validarComprobante() {
+            // Aquí va la lógica de validación del comprobante
+            const pMin = $('#precio_minimo').val();
+            const pMax = $('#precio_maximo').val();
+            const preVenta = $('#precio_venta').val();
+            const primaVenta = $('#prima_venta').val();
+            const tipoVenta = $('#venta_cont_cred').val();
+            const cliente = $('#cliente_id').val();
+            const vendedor = $('#id_vendedor').val();
+            //console.log('tipoVenta: ', tipoVenta);
+            //console.log('clienteID: ', cliente);
+            //console.log('vendedorID: ', vendedor);
+            //validar campos obligatorios del para subir un comprobante
+            let message = '';
+
+            if (!cliente) {
+                message += '📢 El cliente es obligatorio.</br>';
+            } else {
+                if (cliente <= 0) {
+                    message += '📢 El cliente seleccionado no es válido.</br>';
+                }
+            }
+            if (!vendedor) {
+                message += '📢 El vendedor es obligatorio.</br>';
+            } else {
+                if (vendedor <= 0) {
+                    message += '📢 El vendedor seleccionado no es válido.</br>';
+                }
+            }
+            if (!tipoVenta) {
+                message += '📢 El tipo de venta es obligatorio.</br>';
+            } else {
+                if (tipoVenta <= 0) {
+                    message += '📢 El tipo de venta debe ser valido, (Contado o Crédito).</br>';
+                }
+            }
+            if (!pMin) {
+                message += '📢 El precio mínimo es obligatorio.</br>';
+            }
+            if (!pMax) {
+                message += '📢 El precio máximo es obligatorio.</br>';
+            }
+            if (!preVenta) {
+                message += '📢 El precio de venta es obligatorio.</br>';
+            } else {
+                if (parseFloat(preVenta) <= 0) {
+                    message += '📢 El precio de venta debe ser un monto valido.</br>';
+                }
+            }
+            if (!primaVenta) {
+                message += '📢 La prima de venta es obligatoria.</br>';
+            } else {
+                if (parseFloat(primaVenta) <= 0) {
+                    message += '📢 La reserva de venta debe ser un monto valido.</br>';
+                }
+            }
+            if (!tipoVenta) {
+                message += '📢 El tipo de venta es obligatorio.</br>';
+            }
+
+            if (pMin && pMax && parseFloat(pMin) > parseFloat(pMax)) {
+                message += '📢 El precio mínimo no puede ser mayor al precio máximo.</br>';
+            }
+
+            return message;
+        }
 
         function ventas_cambiartab(eltab) {
 
@@ -3629,6 +2817,21 @@ if ($accion == "g") {
                 var id_estado = $('#id_estado').val();
                 var id_producto = $('#id_producto').val();
                 var pantalla = $('#pantalla').val();
+
+                //para usuarios televentas se permite subir comprobantes solo si el estado no es 17 (negociacion Televentas)
+                if (id_estado !== 17 && id_estado !== '17') {
+                    const message = validarComprobante();
+                    if (message) {
+                        SweetAlert.fire({
+                            icon: 'error',
+                            title: '🫤 Error, no se puede subir comprobante, sin estos campos obligatorios',
+                            html: message
+                        });
+                        return;
+                    }
+                }
+
+
                 if (cid > 0) {
                     $('#nav_comprobantes_pago').load('ventas_comprobantes_pago.php?cid=' + cid + '&id_estado=' + id_estado + '&id_producto=' + id_producto + '&pantalla=' + pantalla);
                 }

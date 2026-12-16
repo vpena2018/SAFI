@@ -2,6 +2,28 @@
 require_once('include/framework.php');
 use PhpOffice\PhpWord\TemplateProcessor;
 
+function actualizarEstadoComprobante(int $id_venta)
+{
+    $hoy = date('Y-m-d');
+    sql_update("UPDATE ventas_comprobantes_pago SET activo = 1 WHERE id_venta = $id_venta and activo=2 and date(fecha_registro) = '$hoy'");
+}
+
+function validar_campos_obligatorios($data, $campos, $titulo = 'Faltan campos obligatorios')
+{
+    $faltantes = [];
+
+    foreach ($campos as $campo => $nombre) {
+        if (!isset($data[$campo]) || trim($data[$campo]) === '') {
+            $faltantes[] = "• " . $nombre;
+        }
+    }
+
+    if (!empty($faltantes)) {
+        $mensaje = $titulo . ":\n" . implode("\n", $faltantes);
+        throw new Exception($mensaje);
+    }
+}
+
 function generarContratoVenta(
     int $id_venta,
     string $nombreUsuario,

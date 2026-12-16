@@ -5,7 +5,8 @@ pagina_permiso(25);
 $accion ="";
 $tipo_entidad="1";
 if (isset($_REQUEST['a'])) { $accion = $_REQUEST['a']; } 
-if (isset($_REQUEST['t'])) { $tipo_entidad = sanear_int($_REQUEST['t']); } 
+if (isset($_REQUEST['t'])) { $tipo_entidad = sanear_int($_REQUEST['t']); }
+$perfilTecnico=get_dato_sql("usuario","grupo_id"," WHERE id=".$_SESSION["usuario_id"]);
 
 if ($accion=="1") {
    // sleep(3);
@@ -20,7 +21,6 @@ if ($accion=="1") {
     $haymas=0;
     $filtros="";
     $perfilTenico=0;
-	$perfilTecnico=get_dato_sql("usuario","grupo_id"," WHERE id=".$_SESSION["usuario_id"]);
 
     if (isset($_REQUEST['pg'])) { $pagina = sanear_int($_REQUEST['pg']); }
     if (isset($_REQUEST['numero'])) { $tmpval=sanear_int($_REQUEST['numero']); if (!es_nulo($tmpval)){$filtros.=" and servicio.numero = ".GetSQLValue($tmpval,'int') ;}   }
@@ -33,6 +33,8 @@ if ($accion=="1") {
     if (isset($_REQUEST['vin'])) { $tmpval=sanear_string(trim($_REQUEST['vin'])); if (!es_nulo($tmpval)){ $filtros.=" and producto.chasis like ".GetSQLValue($tmpval,'like');} }
     
     if (isset($_REQUEST['id_tecnico'])) { $tmpval=sanear_int($_REQUEST['id_tecnico']); if (!es_nulo($tmpval)){$filtros.=' AND (servicio.id_tecnico1='.GetSQLValue($tmpval,'int').' OR servicio.id_tecnico2='.GetSQLValue($tmpval,'int').' OR servicio.id_tecnico3='.GetSQLValue($tmpval,'int').' OR servicio.id_tecnico4='.GetSQLValue($tmpval,'int').')' ;}   }
+    // Auditor ADPC: solo ordenes ya auditadas
+    if ($perfilTecnico!=2 and isset($_REQUEST['auditor_adpc']) and $_REQUEST['auditor_adpc']=="1") { $filtros.=" AND servicio.id_usuario_auditado IS NOT NULL AND servicio.id_usuario_auditado>0 "; }
     if (isset($_REQUEST['id_tipo_revision'])) { $tmpval=sanear_int($_REQUEST['id_tipo_revision']); if (!es_nulo($tmpval)){$filtros.=" and servicio.id_tipo_revision = ".GetSQLValue($tmpval,'int') ;}   }
     
    
@@ -251,6 +253,12 @@ if ($accion=="1") {
                  echo campo("id_tipo_revision","Tipo Revision",'select',valores_combobox_db('servicio_tipo_revision','','nombre','','','Todas'),' ',' onkeypress="buscarfiltro(event,\'btn-filtro\');"');
                 ?>
             </div>
+
+            <?php if ($perfilTecnico!=2) { ?>
+            <div class="col-sm">
+                <?php echo campo("auditor_adpc","Auditor ADPC",'checkbox','1',' ',' '); ?>
+            </div>
+            <?php } ?>
 
             <div class="col-sm">
             <a id="btn-filtro" href="#" onclick="procesar_tabla_datatable('tablaver','tabla','servicio_ver.php?a=1','Ordenes de Servicio','forma_ver');  return false;" class="btn btn-info mr-2 mb-2"><i class="fa fa-search"></i>  <?php echo "Buscar"; ?></a>

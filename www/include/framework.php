@@ -81,6 +81,20 @@ function colocar_cookie_usuario($usr)
     setcookie("usr", $usr, safi_cookie_params());
 }
 
+function borrarCookiesSafi()
+{
+    $params = safi_cookie_params();
+    $params['expires'] = time() - 3600;
+    $cookies = ["urs", "sgt", "usr", "PHPSESSID"];
+
+    foreach ($cookies as $cookieName) {
+        setcookie($cookieName, "", $params);
+        if (isset($_COOKIE[$cookieName])) {
+            unset($_COOKIE[$cookieName]);
+        }
+    }
+}
+
 function verificar_cookie()
 {
     if (!isset($_COOKIE['sgt'], $_COOKIE['urs'])) {
@@ -130,11 +144,11 @@ function sesion_expirada()
     //    $stud_arr[0]["pmsg"] ='Esta sesion ha expirado');
     //    $stud_arr[0]["phtml"] ='<br><br><a href="index.php" class="btn btn-primary">'.'Ingresar al Sistema'.'</a>';
     // 	salida_json($stud_arr);
+    //borrarCookiesSafi();
     echo '<div class="card-body">';
     echo 'Esta sesion ha expirado';
     echo '<br><br><a href="index.php" class="btn btn-primary">' . 'Ingresar al Sistema' . '</a>';
     echo '</div>';
-    //header("Location: " . "index.php?a=logout");
     exit;
 }
 
@@ -155,7 +169,7 @@ if (!isset($_SESSION['usuario'])) {
 
 // Expiracion por inactividad (conservador)
 // 1800 segundos = 30 minutos
-$session_timeout_segundos = 1800;
+$session_timeout_segundos = 900;
 if (isset($_SESSION['hora_ultima_tran'])) {
     $segundos_inactivo = time() - intval($_SESSION['hora_ultima_tran']);
     if ($segundos_inactivo > $session_timeout_segundos) {
